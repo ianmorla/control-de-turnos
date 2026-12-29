@@ -525,6 +525,87 @@
       margin-top: 4px;
     }
 
+    /* ---------- CONTADOR DE TURNOS (A00 - E99) ---------- */
+    .ticket-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .ticket-main {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .ticket-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .ticket-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .ticket-display {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      padding: 8px 18px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      min-width: 112px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ticket-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ticket-config {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 14px;
+      border-left: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .ticket-config label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .ticket-config select {
+      width: auto;
+      padding: 6px 10px;
+    }
+
+    .ticket-config input[type="number"] {
+      width: 68px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
     /* ---------- BADGES ---------- */
     .badge {
       display: inline-flex;
@@ -1282,6 +1363,7 @@
     @media (max-width: 960px) {
       .calendar-layout { grid-template-columns: 1fr; }
       .doctors-grid { grid-template-columns: 1fr; }
+      .ticket-config { padding-left: 0; border-left: none; }
     }
 
     @media (max-width: 640px) {
@@ -1402,6 +1484,34 @@
         </div>
 
         <div class="kpi-grid" id="hoy-kpis"></div>
+
+        <!-- CONTADOR DE TURNOS (A00 - E99) -->
+        <div class="ticket-bar" aria-label="Contador de turnos A00 a E99">
+          <div class="ticket-main">
+            <div>
+              <div class="ticket-label">Contador de turnos</div>
+              <div class="ticket-sub">Rango A00 – E99 (sincronizado)</div>
+            </div>
+            <div class="ticket-display" id="ticket-display">A00</div>
+            <div class="ticket-actions">
+              <button type="button" class="btn btn-sm" id="btn-ticket-prev">← Anterior</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ticket-next">Siguiente →</button>
+            </div>
+          </div>
+
+          <div class="ticket-config">
+            <label for="ticket-letra">Ir a:</label>
+            <select id="ticket-letra" class="form-control">
+              <option value="0">A</option>
+              <option value="1">B</option>
+              <option value="2">C</option>
+              <option value="3">D</option>
+              <option value="4">E</option>
+            </select>
+            <input type="number" id="ticket-numero" class="form-control" min="0" max="99" value="0" />
+            <button type="button" class="btn btn-sm" id="btn-ticket-set">Fijar</button>
+          </div>
+        </div>
 
         <div class="filter-bar">
           <div class="filter-group">
@@ -1650,6 +1760,73 @@
     };
 
     /* =====================================================================
+       CONTADOR DE TURNOS (A00 - E99) — SINCRONIZADO CON SUPABASE
+       ===================================================================== */
+    const TICKET_LETRAS = ['A', 'B', 'C', 'D', 'E'];
+    const TICKET_TOTAL = TICKET_LETRAS.length * 100; // 500 turnos (A00 - E99)
+    const TICKET_STORAGE_KEY = 'turnos_contador_ticket_idx_v1';
+
+    let ticketIdx = parseInt(localStorage.getItem(TICKET_STORAGE_KEY), 10);
+    if (Number.isNaN(ticketIdx) || ticketIdx < 0 || ticketIdx >= TICKET_TOTAL) {
+      ticketIdx = 0;
+    }
+
+    function formatTicket(idx) {
+      const letra = TICKET_LETRAS[Math.floor(idx / 100)];
+      const num = String(idx % 100).padStart(2, '0');
+      return `${letra}${num}`;
+    }
+
+    function renderTicketCounter() {
+      const display = document.getElementById('ticket-display');
+      const selLetra = document.getElementById('ticket-letra');
+      const inpNum = document.getElementById('ticket-numero');
+      if (!display || !selLetra || !inpNum) return;
+
+      display.textContent = formatTicket(ticketIdx);
+      selLetra.value = String(Math.floor(ticketIdx / 100));
+      inpNum.value = String(ticketIdx % 100);
+      localStorage.setItem(TICKET_STORAGE_KEY, String(ticketIdx));
+    }
+
+    async function setTicketIdx(newIdx, notify = false) {
+      const clamped = ((newIdx % TICKET_TOTAL) + TICKET_TOTAL) % TICKET_TOTAL;
+      ticketIdx = clamped;
+      renderTicketCounter();
+
+      if (!sb || !state.user) return;
+      const { error } = await sb
+        .from('contador_turnos')
+        .update({ ticket_idx: clamped, updated_at: new Date().toISOString() })
+        .eq('id', 1);
+
+      if (error) {
+        showToast('No se pudo sincronizar el contador: ' + error.message, 'error');
+        return;
+      }
+      if (notify) {
+        showToast(`Contador fijado en ${formatTicket(ticketIdx)}`, 'info');
+      }
+    }
+
+    document.getElementById('btn-ticket-next').addEventListener('click', () => {
+      setTicketIdx(ticketIdx + 1);
+    });
+
+    document.getElementById('btn-ticket-prev').addEventListener('click', () => {
+      setTicketIdx(ticketIdx - 1);
+    });
+
+    document.getElementById('btn-ticket-set').addEventListener('click', () => {
+      const letraIdx = parseInt(document.getElementById('ticket-letra').value, 10) || 0;
+      let num = parseInt(document.getElementById('ticket-numero').value, 10);
+      if (Number.isNaN(num)) num = 0;
+      num = Math.max(0, Math.min(99, num));
+
+      setTicketIdx(letraIdx * 100 + num, true);
+    });
+
+    /* =====================================================================
        UTILIDADES DE FECHA (SIEMPRE EN HORA LOCAL, NUNCA UTC)
        ===================================================================== */
     function getLocalISODate(d = new Date()) {
@@ -1863,12 +2040,13 @@
       if (!silent) setSyncStatus('syncing', 'Sincronizando...');
 
       try {
-        const [docsRes, ovRes, turnosRes, pendRes, esfRes] = await Promise.all([
+        const [docsRes, ovRes, turnosRes, pendRes, esfRes, cntRes] = await Promise.all([
           sb.from('doctores').select('*').order('created_at', { ascending: true }),
           sb.from('cupos_dia_override').select('*'),
           sb.from('turnos').select('*').order('fecha', { ascending: true }).order('numero_turno', { ascending: true }),
           sb.from('estudios_pendientes').select('*').order('fecha_programada', { ascending: true }).order('created_at', { ascending: true }),
-          sb.from('citas_esfuerzo').select('*').order('fecha', { ascending: true }).order('created_at', { ascending: true })
+          sb.from('citas_esfuerzo').select('*').order('fecha', { ascending: true }).order('created_at', { ascending: true }),
+          sb.from('contador_turnos').select('ticket_idx').eq('id', 1).maybeSingle()
         ]);
 
         const firstErr = docsRes.error || ovRes.error || turnosRes.error || pendRes.error || esfRes.error;
@@ -1879,6 +2057,9 @@
         state.turnos = turnosRes.data || [];
         state.pendientes = pendRes.data || [];
         state.citasEsfuerzo = esfRes.data || [];
+        if (cntRes.data && typeof cntRes.data.ticket_idx === 'number') {
+          ticketIdx = cntRes.data.ticket_idx;
+        }
 
         setSyncStatus('live', 'En vivo');
         renderAll();
@@ -1914,6 +2095,12 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'turnos' }, (p) => scheduleRealtimeRefresh(p.eventType))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'estudios_pendientes' }, (p) => scheduleRealtimeRefresh(p.eventType))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'citas_esfuerzo' }, (p) => scheduleRealtimeRefresh(p.eventType))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'contador_turnos' }, (p) => {
+          if (p.new && typeof p.new.ticket_idx === 'number') {
+            ticketIdx = p.new.ticket_idx;
+            renderTicketCounter();
+          }
+        })
         .subscribe((status) => {
           if (status === 'SUBSCRIBED') {
             setSyncStatus('live', 'En vivo');
@@ -1990,6 +2177,7 @@
         document.getElementById('user-email-label').textContent = session.user.email || '';
         document.getElementById('header-date-label').textContent = formatLongDate(getLocalISODate());
         document.getElementById('toggle-sound').checked = state.soundEnabled;
+        renderTicketCounter();
         if (isNewUser) {
           setupRealtime();
           await loadAllData();
@@ -2092,6 +2280,7 @@
       document.getElementById('nav-count-pend').textContent = pendProximos.length;
       document.getElementById('nav-count-esf').textContent = esfProximas.length;
 
+      renderTicketCounter();
       renderHoy();
       renderCalendario();
       renderPendientes();
@@ -3863,6 +4052,7 @@
     /* =====================================================================
        INICIO DE LA APLICACIÓN
        ===================================================================== */
+    renderTicketCounter();
     checkSession();
   </script>
 </body>
