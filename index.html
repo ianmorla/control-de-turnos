@@ -1,0 +1,3869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Turnos — Facturación Clínica</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0f766e;
+      --primary-hover: #0d9488;
+      --primary-soft: #ccfbf1;
+      --primary-text: #115e59;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --amber-border: #fcd34d;
+      --amber-text: #92400e;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --green-text: #166534;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --red-text: #991b1b;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --blue-text: #1e40af;
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --purple-text: #5b21b6;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 16px 38px rgba(15, 23, 42, 0.16);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ---------- LOGIN ---------- */
+    #login-view {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(145deg, #0f172a 0%, #134e4a 55%, #0f766e 100%);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 32px 28px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .login-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .login-card h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .login-card .subtitle {
+      margin: 0 0 22px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    .config-warning {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-text);
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      margin-bottom: 16px;
+    }
+
+    .config-warning code {
+      background: rgba(255,255,255,0.75);
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    /* ---------- APP SHELL ---------- */
+    #app-view {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-transform: capitalize;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--green-soft);
+      color: var(--green-text);
+      border: 1px solid #bbf7d0;
+    }
+
+    .sync-pill.syncing {
+      background: var(--blue-soft);
+      color: var(--blue-text);
+      border-color: #bfdbfe;
+    }
+
+    .sync-pill.offline {
+      background: var(--red-soft);
+      color: var(--red-text);
+      border-color: #fecaca;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .user-email {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      max-width: 190px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .nav-wrap {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-inner::-webkit-scrollbar { display: none; }
+
+    .nav-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 12px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .nav-btn:hover {
+      color: var(--text);
+      background: var(--surface-alt);
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    .nav-count {
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .nav-btn.active .nav-count {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+    }
+
+    main {
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* ---------- BUTTONS & INPUTS ---------- */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s, transform 0.05s;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) { background: var(--surface-alt); border-color: #94a3b8; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-amber {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #fff;
+    }
+    .btn-amber:hover:not(:disabled) { background: #b45309; border-color: #b45309; }
+
+    .btn-danger {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
+
+    .btn-danger-outline {
+      color: var(--red);
+      border-color: #fecaca;
+      background: #fff;
+    }
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--red-soft);
+      border-color: #fca5a5;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); color: var(--text); }
+
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+    .btn-icon { padding: 6px; }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-help {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .error-text {
+      color: var(--red);
+      font-size: 12.5px;
+      margin: 8px 0 0;
+      font-weight: 500;
+    }
+
+    /* ---------- HEADER / TOOLBARS ---------- */
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .section-head p {
+      margin: 3px 0 0;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      min-width: 220px;
+      max-width: 300px;
+      padding: 7px 11px;
+    }
+
+    /* ---------- KPI CARDS ---------- */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* ---------- BADGES ---------- */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-teal { background: var(--primary-soft); color: var(--primary-text); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber-text); }
+    .badge-green { background: var(--green-soft); color: var(--green-text); }
+    .badge-red { background: var(--red-soft); color: var(--red-text); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue-text); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple-text); }
+    .badge-slate { background: var(--bg); color: #475569; border: 1px solid var(--border); }
+
+    /* ---------- DOCTOR CARDS (HOY) ---------- */
+    .doctors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .doc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .doc-card.full { border-color: #fca5a5; }
+
+    .doc-card-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .doc-head-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .doc-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text);
+    }
+
+    .doc-subtitle {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+
+    .doc-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .quota-block {
+      margin-top: 12px;
+    }
+
+    .quota-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      margin-bottom: 5px;
+    }
+
+    .quota-count {
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .progress-bar.warn { background: var(--amber); }
+    .progress-bar.full { background: var(--red); }
+
+    .doc-actions {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #fff;
+    }
+
+    .doc-actions .btn { flex: 1; min-width: 110px; }
+
+    .esfuerzo-mini-panel {
+      background: #f5f3ff;
+      border-bottom: 1px solid #ddd6fe;
+      padding: 10px 14px;
+      font-size: 12.5px;
+    }
+
+    .esfuerzo-mini-title {
+      font-weight: 700;
+      color: var(--purple-text);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .esfuerzo-mini-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      background: #fff;
+      border: 1px solid #ddd6fe;
+      border-radius: 7px;
+      margin-top: 5px;
+    }
+
+    .turns-list {
+      padding: 10px 12px;
+      max-height: 410px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .turn-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+
+    .turn-item.preturno {
+      background: #fffbeb;
+      border: 1px dashed var(--amber-border);
+    }
+
+    .turn-num {
+      width: 32px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12.5px;
+      flex-shrink: 0;
+      background: var(--primary-soft);
+      color: var(--primary-text);
+    }
+
+    .turn-item.preturno .turn-num {
+      background: var(--amber-soft);
+      color: var(--amber-text);
+    }
+
+    .turn-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .turn-name {
+      font-weight: 700;
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .turn-item.preturno .turn-name {
+      color: var(--amber-text);
+      font-style: italic;
+    }
+
+    .turn-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 1px;
+    }
+
+    .turn-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .empty-card {
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .empty-card h3 {
+      margin: 0 0 6px;
+      color: var(--text);
+      font-size: 16px;
+    }
+
+    /* ---------- CALENDAR ---------- */
+    .calendar-layout {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--surface-alt);
+    }
+
+    .card-head h3 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+
+    .card-body { padding: 16px; }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-weight: 700;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      padding: 10px 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      padding: 8px;
+    }
+
+    .cal-day {
+      min-height: 82px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      background: #fff;
+      transition: border-color 0.12s, background 0.12s;
+      text-align: left;
+    }
+
+    .cal-day:hover { border-color: var(--primary); background: var(--surface-alt); }
+    .cal-day.other-month { opacity: 0.4; background: #f8fafc; }
+    .cal-day.today { border-color: var(--primary); background: #f0fdfa; }
+    .cal-day.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary);
+      background: #f0fdfa;
+    }
+
+    .cal-day-num {
+      font-weight: 700;
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cal-today-tag {
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--primary-text);
+      background: var(--primary-soft);
+      padding: 0 4px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .cal-chip {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cal-chip.docs { background: var(--bg); color: #334155; }
+    .cal-chip.turnos { background: var(--primary-soft); color: var(--primary-text); }
+    .cal-chip.pend { background: var(--blue-soft); color: var(--blue-text); }
+    .cal-chip.esf { background: var(--purple-soft); color: var(--purple-text); }
+
+    .cal-doc-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+
+    .cal-doc-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .cal-notice {
+      background: var(--red-soft);
+      border: 1px solid #fecaca;
+      color: var(--red-text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 9px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+
+    /* ---------- TABLES ---------- */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 660px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover { background: #f8fafc; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .row-actions {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+
+    /* ---------- DAYS CHECKBOXES ---------- */
+    .days-picker {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .day-pill {
+      position: relative;
+      display: inline-flex;
+      cursor: pointer;
+    }
+
+    .day-pill input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .day-pill span {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #fff;
+      transition: all 0.12s;
+      user-select: none;
+    }
+
+    .day-pill input:checked + span {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* ---------- MODALS ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border-radius: 16px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal.modal-lg { max-width: 720px; }
+
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+    }
+
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .grupo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      background: #fff;
+    }
+
+    .grupo-counter {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .grupo-counter input {
+      width: 58px;
+      text-align: center;
+      padding: 5px;
+      font-weight: 700;
+    }
+
+    .conditional-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      margin-top: 8px;
+      margin-bottom: 14px;
+    }
+
+    .summary-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .summary-line:last-child { border-bottom: none; }
+
+    /* ---------- TOASTS ---------- */
+    #toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 11px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      background: #0f172a;
+      box-shadow: var(--shadow-lg);
+      animation: slideIn 0.2s ease;
+    }
+
+    .toast.success { background: #15803d; }
+    .toast.error { background: #dc2626; }
+    .toast.info { background: #0f766e; }
+    .toast.warn { background: #d97706; }
+
+    @keyframes slideIn {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* ---------- PRINT SHEET ---------- */
+    #print-sheet {
+      display: none;
+    }
+
+    .print-preview-frame {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 26px;
+      background: #fff;
+      color: #000;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .sheet-header {
+      border-bottom: 2px solid #0f766e;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .sheet-header h1 {
+      margin: 0;
+      font-size: 20px;
+      color: #0f172a;
+    }
+
+    .sheet-header p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: #475569;
+    }
+
+    .sheet-badge {
+      border: 1.5px solid #0f766e;
+      color: #0f766e;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .sheet-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 18px;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+
+    .sheet-field-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      color: #64748b;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .sheet-field-val {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 1px;
+    }
+
+    .sheet-med-box {
+      border: 2px solid #b45309;
+      background: #fffbeb;
+      border-radius: 8px;
+      padding: 11px 14px;
+      margin-bottom: 16px;
+    }
+
+    .sheet-med-box h4 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      color: #92400e;
+      text-transform: uppercase;
+    }
+
+    .sheet-med-box p {
+      margin: 0;
+      font-size: 13px;
+      color: #0f172a;
+    }
+
+    .sheet-reqs {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .sheet-reqs h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #0f766e;
+    }
+
+    .sheet-reqs ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .sheet-reqs li {
+      margin-bottom: 6px;
+      font-size: 12.8px;
+    }
+
+    .sheet-footer {
+      margin-top: 20px;
+      padding-top: 10px;
+      border-top: 1px dashed #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #475569;
+    }
+
+    @media print {
+      @page {
+        size: letter;
+        margin: 14mm;
+      }
+      body {
+        background: #fff !important;
+      }
+      #login-view, #app-view, .modal-backdrop, #toast-container {
+        display: none !important;
+      }
+      #print-sheet {
+        display: block !important;
+      }
+      .print-preview-frame {
+        border: none !important;
+        padding: 0 !important;
+      }
+      .sheet-med-box, .sheet-grid {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+
+    /* ---------- RESPONSIVE ---------- */
+    @media (max-width: 960px) {
+      .calendar-layout { grid-template-columns: 1fr; }
+      .doctors-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      main { padding: 14px; }
+      .form-row, .form-row-3 { grid-template-columns: 1fr; }
+      .cal-day { min-height: 60px; padding: 4px; }
+      .cal-chip { font-size: 9.5px; }
+      .sheet-grid { grid-template-columns: 1fr; }
+      .topbar-inner { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================= LOGIN VIEW ======================= -->
+  <section id="login-view">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <path d="M9 12h6"/>
+          <path d="M9 16h4"/>
+        </svg>
+      </div>
+      <h1>Control de Turnos</h1>
+      <p class="subtitle">Área de Facturación — Centro de Estudios Clínicos</p>
+
+      <div id="config-warning" class="config-warning hidden">
+        <strong>Configuración pendiente:</strong> Abre este archivo en VS Code y pega tu
+        <code>SUPABASE_URL</code> y tu <code>SUPABASE_KEY</code> (Publishable key) al inicio del bloque
+        <code>&lt;script&gt;</code>.
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Correo electrónico</label>
+          <input type="email" id="login-email" class="form-control" placeholder="facturacion@clinica.com" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <input type="password" id="login-password" class="form-control" placeholder="••••••••" autocomplete="current-password" required />
+        </div>
+        <button type="submit" id="login-btn" class="btn btn-primary" style="width:100%; padding:11px;">
+          Entrar al sistema
+        </button>
+        <p id="login-error" class="error-text"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ======================= APP VIEW ======================= -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+              <rect x="9" y="3" width="6" height="4" rx="1"/>
+              <path d="m9 14 2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Control de Turnos</div>
+            <div class="brand-sub" id="header-date-label"></div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span id="sync-pill" class="sync-pill" title="Estado de sincronización en tiempo real">
+            <span class="sync-dot"></span>
+            <span id="sync-label">En vivo</span>
+          </span>
+          <button type="button" class="btn btn-sm" id="btn-refresh" title="Actualizar datos ahora">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            Actualizar
+          </button>
+          <span class="user-email" id="user-email-label"></span>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-logout">Cerrar sesión</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-wrap">
+      <nav class="nav-inner" id="main-nav">
+        <button type="button" class="nav-btn active" data-tab="hoy">
+          Turnos del día <span class="nav-count" id="nav-count-hoy">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="calendario">
+          Calendario
+        </button>
+        <button type="button" class="nav-btn" data-tab="pendientes">
+          Estudios pendientes <span class="nav-count" id="nav-count-pend">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="esfuerzo">
+          Prueba de esfuerzo <span class="nav-count" id="nav-count-esf">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="doctores">
+          Doctores y parámetros
+        </button>
+      </nav>
+    </div>
+
+    <main>
+      <!-- ---------- TAB 1: TURNOS DEL DIA ---------- -->
+      <section id="tab-hoy">
+        <div class="section-head">
+          <div>
+            <h2>Turnos del día</h2>
+            <p>Control sincronizado entre las PC de facturación. Primero aparta con <strong>Pre-turno</strong> y al facturar asigna el nombre del paciente.</p>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-amber" id="btn-grupo-llegada">+ Llegada múltiple</button>
+            <button type="button" class="btn" id="btn-export-hoy">Exportar CSV</button>
+            <button type="button" class="btn btn-danger-outline" id="btn-cierre-dia">Cierre de día</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="hoy-kpis"></div>
+
+        <div class="filter-bar">
+          <div class="filter-group">
+            <input type="text" id="hoy-search" class="form-control search-input" placeholder="Buscar paciente o # factura..." />
+            <label class="checkbox-label">
+              <input type="checkbox" id="hoy-show-all" />
+              Mostrar también doctores que no atienden hoy
+            </label>
+          </div>
+          <div class="filter-group">
+            <label class="checkbox-label" title="Emitir un tono discreto cuando la otra PC agregue o actualice un turno">
+              <input type="checkbox" id="toggle-sound" />
+              Aviso sonoro en vivo
+            </label>
+          </div>
+        </div>
+
+        <div id="hoy-doctors-container" class="doctors-grid"></div>
+      </section>
+
+      <!-- ---------- TAB 2: CALENDARIO ---------- -->
+      <section id="tab-calendario" class="hidden">
+        <div class="section-head">
+          <div>
+            <h2>Calendario y agenda</h2>
+            <p>Visualiza disponibilidad de doctores por fecha y agenda turnos para días posteriores.</p>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn" id="cal-prev-month">← Mes anterior</button>
+            <button type="button" class="btn" id="cal-today-btn">Hoy</button>
+            <button type="button" class="btn" id="cal-next-month">Mes siguiente →</button>
+          </div>
+        </div>
+
+        <div class="calendar-layout">
+          <div class="card">
+            <div class="card-head">
+              <h3 id="cal-month-title"></h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <span class="badge badge-teal">Turnos</span>
+                <span class="badge badge-blue">Pendientes</span>
+                <span class="badge badge-purple">Esfuerzo</span>
+              </div>
+            </div>
+            <div class="cal-weekdays">
+              <div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div>
+            </div>
+            <div class="cal-grid" id="cal-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 id="cal-selected-title">Selecciona un día</h3>
+              <label class="checkbox-label" style="font-size:12px;">
+                <input type="checkbox" id="cal-show-all-docs" />
+                Ver todos
+              </label>
+            </div>
+            <div class="card-body" id="cal-day-detail"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- TAB 3: ESTUDIOS PENDIENTES ---------- -->
+      <section id="tab-pendientes" class="hidden">
+        <div class="section-head">
+          <div>
+            <h2>Estudios pendientes (sin doctor)</h2>
+            <p>Holter, Mapa, Radiografía y EKG facturados para días posteriores, ordenados por fecha.</p>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn" id="btn-export-pend">Exportar CSV</button>
+            <button type="button" class="btn btn-primary" id="btn-add-pend">+ Agregar estudio pendiente</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-group">
+            <input type="text" id="pend-search" class="form-control search-input" placeholder="Buscar paciente, teléfono o factura..." />
+            <select id="pend-filter-estudio" class="form-control" style="width:auto;">
+              <option value="">Todos los estudios</option>
+              <option value="Holter">Holter</option>
+              <option value="Mapa">Mapa</option>
+              <option value="Radiografía">Radiografía</option>
+              <option value="EKG">EKG</option>
+              <option value="Otro">Otros</option>
+            </select>
+            <select id="pend-filter-rango" class="form-control" style="width:auto;">
+              <option value="proximos">Hoy y próximos</option>
+              <option value="hoy">Solo hoy</option>
+              <option value="pasados">Fechas pasadas</option>
+              <option value="todos">Todos</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap" id="pend-table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ---------- TAB 4: PRUEBA DE ESFUERZO ---------- -->
+      <section id="tab-esfuerzo" class="hidden">
+        <div class="section-head">
+          <div>
+            <h2>Citas de Prueba de Esfuerzo</h2>
+            <p>Único estudio con cita previa (lunes a viernes a las 7:00 AM). Incluye hoja imprimible por género e indicación de medicamentos.</p>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn" id="btn-edit-plantillas">Editar textos de plantilla</button>
+            <button type="button" class="btn" id="btn-export-esf">Exportar CSV</button>
+            <button type="button" class="btn btn-primary" id="btn-add-esf">+ Nueva cita de esfuerzo</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-group">
+            <input type="text" id="esf-search" class="form-control search-input" placeholder="Buscar paciente, cédula o factura..." />
+            <select id="esf-filter-rango" class="form-control" style="width:auto;">
+              <option value="proximas">Hoy y próximas</option>
+              <option value="hoy">Solo hoy</option>
+              <option value="todas">Todas las citas</option>
+            </select>
+            <select id="esf-filter-factura" class="form-control" style="width:auto;">
+              <option value="">Facturación: todas</option>
+              <option value="si">Facturadas</option>
+              <option value="no">Sin facturar</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap" id="esf-table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ---------- TAB 5: DOCTORES Y PARAMETROS ---------- -->
+      <section id="tab-doctores" class="hidden">
+        <div class="section-head">
+          <div>
+            <h2>Doctores y parámetros</h2>
+            <p>Configura los horarios semanales, cupo habitual y si solo permiten facturación el mismo día (como Doppler y Sonografías).</p>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn" id="btn-seed-docs">Cargar estudios iniciales sugeridos</button>
+            <button type="button" class="btn btn-primary" id="btn-add-doc">+ Nuevo doctor / estudio</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap" id="docs-table-wrap"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ======================= PRINT AREA ======================= -->
+  <div id="print-sheet"></div>
+
+  <!-- ======================= MODAL CONTAINER ======================= -->
+  <div id="modal-root"></div>
+
+  <!-- ======================= TOASTS ======================= -->
+  <div id="toast-container"></div>
+
+  <script>
+    /* =====================================================================
+       CONFIGURACIÓN DE SUPABASE
+       Reemplaza estos dos valores con los de TU NUEVO proyecto de Supabase
+       (Project Settings -> API Keys).
+       ===================================================================== */
+    const SUPABASE_URL = 'https://zoergtjhqnrripkomsqq.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_b3SKq7RPiM8xorgOgnxDHg_HwntTVWP';
+
+    const CONFIG_VALID =
+      SUPABASE_URL.startsWith('https://') &&
+      !SUPABASE_URL.includes('PEGA_AQUI') &&
+      SUPABASE_KEY.length > 20 &&
+      !SUPABASE_KEY.includes('PEGA_AQUI');
+
+    const sb = CONFIG_VALID ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+    /* =====================================================================
+       CONSTANTES Y PLANTILLAS IMPRIMIBLES (EDITABLES)
+       Cuando tengas la hoja oficial de requerimientos en mano, puedes editar
+       estos textos aquí o desde el botón "Editar textos de plantilla".
+       ===================================================================== */
+    const CLINICA_NOMBRE = 'Centro de Estudios Clínicos — Área de Facturación';
+
+    const DEFAULT_PLANTILLAS_ESFUERZO = {
+      hombre: {
+        titulo: 'Requerimientos — Prueba de Esfuerzo (Hombre)',
+        hora: '7:00 AM (lunes a viernes — orden de llegada)',
+        items: [
+          '[Plantilla pendiente — Hombre] Traer ropa deportiva cómoda y tenis cerrados.',
+          '[Plantilla pendiente — Hombre] Desayuno ligero según indicación médica.',
+          '[Plantilla pendiente — Hombre] Presentarse puntual con cédula, indicación médica y comprobante de facturación.',
+          '[Plantilla pendiente — Hombre] Seguir exactamente las indicaciones de suspensión de medicamentos si aplica.'
+        ]
+      },
+      mujer: {
+        titulo: 'Requerimientos — Prueba de Esfuerzo (Mujer)',
+        hora: '7:00 AM (lunes a viernes — orden de llegada)',
+        items: [
+          '[Plantilla pendiente — Mujer] Traer ropa deportiva cómoda (top/sostén deportivo) y tenis cerrados.',
+          '[Plantilla pendiente — Mujer] Desayuno ligero según indicación médica.',
+          '[Plantilla pendiente — Mujer] Presentarse puntual con cédula, indicación médica y comprobante de facturación.',
+          '[Plantilla pendiente — Mujer] Seguir exactamente las indicaciones de suspensión de medicamentos si aplica.'
+        ]
+      },
+      general: {
+        titulo: 'Requerimientos — Prueba de Esfuerzo (General)',
+        hora: '7:00 AM (lunes a viernes — orden de llegada)',
+        items: [
+          '[Plantilla pendiente — General] Traer ropa cómoda y calzado deportivo cerrado.',
+          '[Plantilla pendiente — General] Presentarse puntual con cédula, indicación médica y factura si ya fue pagada.',
+          '[Plantilla pendiente — General] Respetar las indicaciones de suspensión de medicamentos si aplica.'
+        ]
+      }
+    };
+
+    const ESTUDIOS_BASE_PENDIENTES = ['Holter', 'Mapa', 'Radiografía', 'EKG'];
+    const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+    /* =====================================================================
+       ESTADO GLOBAL
+       ===================================================================== */
+    const state = {
+      user: null,
+      activeTab: 'hoy',
+      doctores: [],
+      overrides: [],
+      turnos: [],
+      pendientes: [],
+      citasEsfuerzo: [],
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      calSelectedDate: getLocalISODate(new Date()),
+      realtimeChannel: null,
+      refreshTimer: null,
+      isLoading: false,
+      pendingReload: false,
+      soundEnabled: localStorage.getItem('turnos_sound') === '1'
+    };
+
+    /* =====================================================================
+       UTILIDADES DE FECHA (SIEMPRE EN HORA LOCAL, NUNCA UTC)
+       ===================================================================== */
+    function getLocalISODate(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseISODate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatLongDate(iso) {
+      const d = parseISODate(iso);
+      return `${DIAS_LARGOS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return '';
+      const d = parseISODate(iso);
+      return `${DIAS_CORTOS[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    }
+
+    function getDayOfWeek(iso) {
+      return parseISODate(iso).getDay();
+    }
+
+    function getNextWeekdayISO(fromDate = new Date()) {
+      const d = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
+      d.setDate(d.getDate() + 1);
+      while (d.getDay() === 0 || d.getDay() === 6) {
+        d.setDate(d.getDate() + 1);
+      }
+      return getLocalISODate(d);
+    }
+
+    function escapeHtml(value) {
+      if (value === null || value === undefined) return '';
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function csvCell(value) {
+      const str = value === null || value === undefined ? '' : String(value);
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function showToast(message, type = 'info', duration = 3400) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, duration);
+    }
+
+    function playBeep() {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 820;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 120);
+      } catch (_) {}
+    }
+
+    function setSyncStatus(mode, text) {
+      const pill = document.getElementById('sync-pill');
+      const lbl = document.getElementById('sync-label');
+      pill.className = 'sync-pill' + (mode === 'syncing' ? ' syncing' : mode === 'offline' ? ' offline' : '');
+      lbl.textContent = text;
+    }
+
+    function getPlantillas() {
+      try {
+        const raw = localStorage.getItem('turnos_plantillas_esfuerzo_v1');
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_PLANTILLAS_ESFUERZO));
+        const parsed = JSON.parse(raw);
+        return {
+          hombre: parsed.hombre || DEFAULT_PLANTILLAS_ESFUERZO.hombre,
+          mujer: parsed.mujer || DEFAULT_PLANTILLAS_ESFUERZO.mujer,
+          general: parsed.general || DEFAULT_PLANTILLAS_ESFUERZO.general
+        };
+      } catch (_) {
+        return JSON.parse(JSON.stringify(DEFAULT_PLANTILLAS_ESFUERZO));
+      }
+    }
+
+    function savePlantillas(obj) {
+      localStorage.setItem('turnos_plantillas_esfuerzo_v1', JSON.stringify(obj));
+    }
+
+    /* =====================================================================
+       REGLAS DE CUPOS Y DOCTORES
+       ===================================================================== */
+    function isEsfuerzoDoctor(doc) {
+      const txt = `${doc.estudio || ''} ${doc.nombre || ''}`.toLowerCase();
+      return txt.includes('esfuerzo');
+    }
+
+    function getOverrideFor(doctorId, fecha) {
+      return state.overrides.find(o => o.doctor_id === doctorId && o.fecha === fecha) || null;
+    }
+
+    function getEffectiveQuota(doctor, fecha) {
+      const ov = getOverrideFor(doctor.id, fecha);
+      if (ov) {
+        return {
+          limit: ov.cupo_override === null || ov.cupo_override === undefined ? null : Number(ov.cupo_override),
+          isOverride: true
+        };
+      }
+      return {
+        limit: doctor.cupo_default === null || doctor.cupo_default === undefined ? null : Number(doctor.cupo_default),
+        isOverride: false
+      };
+    }
+
+    function getTurnosFor(doctorId, fecha) {
+      return state.turnos
+        .filter(t => t.doctor_id === doctorId && t.fecha === fecha)
+        .sort((a, b) => a.numero_turno - b.numero_turno);
+    }
+
+    function getCitasEsfuerzoForDate(fecha) {
+      return state.citasEsfuerzo
+        .filter(c => c.fecha === fecha)
+        .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+    }
+
+    function doctorAttendsOn(doc, fecha) {
+      if (!doc.activo) return false;
+      const dow = getDayOfWeek(fecha);
+      return Array.isArray(doc.dias_semana) && doc.dias_semana.includes(dow);
+    }
+
+    /* =====================================================================
+       SISTEMA DE MODALES
+       ===================================================================== */
+    function openModal({ title, bodyHtml, footHtml = '', large = false, onMount = null }) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="modal-backdrop" id="active-modal-backdrop">
+          <div class="modal ${large ? 'modal-lg' : ''}" role="dialog" aria-modal="true">
+            <div class="modal-head">
+              <h3>${escapeHtml(title)}</h3>
+              <button type="button" class="btn btn-sm btn-ghost btn-icon" id="modal-close-x" aria-label="Cerrar">✕</button>
+            </div>
+            <div class="modal-body">${bodyHtml}</div>
+            ${footHtml ? `<div class="modal-foot">${footHtml}</div>` : ''}
+          </div>
+        </div>
+      `;
+      const backdrop = document.getElementById('active-modal-backdrop');
+      document.getElementById('modal-close-x').onclick = closeModal;
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeModal();
+      });
+      if (typeof onMount === 'function') onMount(root);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-root').innerHTML = '';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.getElementById('active-modal-backdrop')) {
+        closeModal();
+      }
+    });
+
+    /* =====================================================================
+       CARGA DE DATOS Y REALTIME (SUPABASE)
+       ===================================================================== */
+    async function loadAllData(silent = false) {
+      if (!sb || !state.user) return;
+      if (state.isLoading) {
+        state.pendingReload = true;
+        return;
+      }
+      state.isLoading = true;
+      state.pendingReload = false;
+      if (!silent) setSyncStatus('syncing', 'Sincronizando...');
+
+      try {
+        const [docsRes, ovRes, turnosRes, pendRes, esfRes] = await Promise.all([
+          sb.from('doctores').select('*').order('created_at', { ascending: true }),
+          sb.from('cupos_dia_override').select('*'),
+          sb.from('turnos').select('*').order('fecha', { ascending: true }).order('numero_turno', { ascending: true }),
+          sb.from('estudios_pendientes').select('*').order('fecha_programada', { ascending: true }).order('created_at', { ascending: true }),
+          sb.from('citas_esfuerzo').select('*').order('fecha', { ascending: true }).order('created_at', { ascending: true })
+        ]);
+
+        const firstErr = docsRes.error || ovRes.error || turnosRes.error || pendRes.error || esfRes.error;
+        if (firstErr) throw firstErr;
+
+        state.doctores = docsRes.data || [];
+        state.overrides = ovRes.data || [];
+        state.turnos = turnosRes.data || [];
+        state.pendientes = pendRes.data || [];
+        state.citasEsfuerzo = esfRes.data || [];
+
+        setSyncStatus('live', 'En vivo');
+        renderAll();
+      } catch (err) {
+        console.error('Error cargando datos:', err);
+        setSyncStatus('offline', 'Error de conexión');
+        showToast('Error al cargar datos: ' + (err.message || err), 'error', 5000);
+      } finally {
+        state.isLoading = false;
+        if (state.pendingReload) {
+          state.pendingReload = false;
+          loadAllData(true);
+        }
+      }
+    }
+
+    function scheduleRealtimeRefresh(eventType) {
+      clearTimeout(state.refreshTimer);
+      state.refreshTimer = setTimeout(async () => {
+        await loadAllData(true);
+        if (eventType === 'INSERT' || eventType === 'UPDATE' || eventType === 'DELETE') {
+          playBeep();
+        }
+      }, 220);
+    }
+
+    function setupRealtime() {
+      if (!sb || state.realtimeChannel) return;
+      state.realtimeChannel = sb
+        .channel('turnos-clinica-realtime')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'doctores' }, (p) => scheduleRealtimeRefresh(p.eventType))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'cupos_dia_override' }, (p) => scheduleRealtimeRefresh(p.eventType))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'turnos' }, (p) => scheduleRealtimeRefresh(p.eventType))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'estudios_pendientes' }, (p) => scheduleRealtimeRefresh(p.eventType))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'citas_esfuerzo' }, (p) => scheduleRealtimeRefresh(p.eventType))
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            setSyncStatus('live', 'En vivo');
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            setSyncStatus('offline', 'Reconectando...');
+          }
+        });
+    }
+
+    function teardownRealtime() {
+      if (state.realtimeChannel && sb) {
+        sb.removeChannel(state.realtimeChannel);
+        state.realtimeChannel = null;
+      }
+    }
+
+    /* =====================================================================
+       INSERCIÓN SEGURA DE TURNOS (EVITA DUPLICADOS ENTRE LAS 2 PC)
+       ===================================================================== */
+    async function insertTurnoSafe(payload) {
+      const MAX_RETRIES = 3;
+      for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+        const { data: existing, error: selErr } = await sb
+          .from('turnos')
+          .select('numero_turno')
+          .eq('doctor_id', payload.doctor_id)
+          .eq('fecha', payload.fecha)
+          .order('numero_turno', { ascending: false })
+          .limit(1);
+
+        if (selErr) throw selErr;
+        const nextNum = existing && existing.length > 0 ? Number(existing[0].numero_turno) + 1 : 1;
+
+        const { data, error } = await sb
+          .from('turnos')
+          .insert({
+            doctor_id: payload.doctor_id,
+            fecha: payload.fecha,
+            numero_turno: nextNum,
+            estado: payload.estado,
+            paciente_nombre: payload.paciente_nombre || null,
+            paciente_telefono: payload.paciente_telefono || null,
+            numero_factura: payload.numero_factura || null
+          })
+          .select()
+          .single();
+
+        if (!error) return data;
+        if (error.code === '23505' && attempt < MAX_RETRIES - 1) continue;
+        throw error;
+      }
+    }
+
+    /* =====================================================================
+       AUTENTICACIÓN Y NAVEGACIÓN
+       ===================================================================== */
+    async function checkSession() {
+      if (!CONFIG_VALID) {
+        document.getElementById('config-warning').classList.remove('hidden');
+        document.getElementById('login-btn').disabled = true;
+        return;
+      }
+
+      const { data: { session } } = await sb.auth.getSession();
+      applySession(session);
+    }
+
+    async function applySession(session) {
+      if (session && session.user) {
+        const isNewUser = !state.user || state.user.id !== session.user.id;
+        state.user = session.user;
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('app-view').classList.remove('hidden');
+        document.getElementById('user-email-label').textContent = session.user.email || '';
+        document.getElementById('header-date-label').textContent = formatLongDate(getLocalISODate());
+        document.getElementById('toggle-sound').checked = state.soundEnabled;
+        if (isNewUser) {
+          setupRealtime();
+          await loadAllData();
+        }
+      } else {
+        state.user = null;
+        teardownRealtime();
+        document.getElementById('app-view').classList.add('hidden');
+        document.getElementById('login-view').classList.remove('hidden');
+      }
+    }
+
+    if (sb) {
+      sb.auth.onAuthStateChange((_event, session) => {
+        if (_event === 'SIGNED_OUT') applySession(null);
+      });
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('login-btn');
+
+      errEl.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Entrando...';
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      btn.disabled = false;
+      btn.textContent = 'Entrar al sistema';
+
+      if (error) {
+        errEl.textContent = error.message === 'Invalid login credentials'
+          ? 'Correo o contraseña incorrectos.'
+          : error.message;
+        return;
+      }
+      await applySession(data.session);
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      if (!sb) return;
+      await sb.auth.signOut();
+      applySession(null);
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', () => loadAllData());
+
+    document.getElementById('toggle-sound').addEventListener('change', (e) => {
+      state.soundEnabled = e.target.checked;
+      localStorage.setItem('turnos_sound', e.target.checked ? '1' : '0');
+      if (state.soundEnabled) playBeep();
+    });
+
+    document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('#main-nav .nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+      ['hoy', 'calendario', 'pendientes', 'esfuerzo', 'doctores'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      renderAll();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.user) loadAllData(true);
+    });
+
+    window.addEventListener('online', () => {
+      if (state.user) {
+        setSyncStatus('syncing', 'Reconectando...');
+        loadAllData(true);
+      }
+    });
+
+    window.addEventListener('offline', () => {
+      setSyncStatus('offline', 'Sin conexión');
+    });
+
+    /* =====================================================================
+       RENDER PRINCIPAL
+       ===================================================================== */
+    function renderAll() {
+      const today = getLocalISODate();
+      document.getElementById('header-date-label').textContent = formatLongDate(today);
+
+      const turnosHoy = state.turnos.filter(t => t.fecha === today);
+      const pendProximos = state.pendientes.filter(p => p.fecha_programada >= today);
+      const esfProximas = state.citasEsfuerzo.filter(c => c.fecha >= today);
+
+      document.getElementById('nav-count-hoy').textContent = turnosHoy.length;
+      document.getElementById('nav-count-pend').textContent = pendProximos.length;
+      document.getElementById('nav-count-esf').textContent = esfProximas.length;
+
+      renderHoy();
+      renderCalendario();
+      renderPendientes();
+      renderEsfuerzo();
+      renderDoctores();
+    }
+
+    /* =====================================================================
+       PESTAÑA 1: TURNOS DEL DÍA
+       ===================================================================== */
+    function renderHoy() {
+      const today = getLocalISODate();
+      const showAll = document.getElementById('hoy-show-all').checked;
+      const query = document.getElementById('hoy-search').value.trim().toLowerCase();
+
+      const docs = state.doctores.filter(d => {
+        if (!d.activo) return false;
+        if (showAll) return true;
+        if (doctorAttendsOn(d, today)) return true;
+        return getTurnosFor(d.id, today).length > 0;
+      });
+
+      const turnosHoy = state.turnos.filter(t => t.fecha === today);
+      const preHoy = turnosHoy.filter(t => t.estado === 'preturno').length;
+      const confHoy = turnosHoy.filter(t => t.estado === 'confirmado').length;
+      const citasEsfHoy = getCitasEsfuerzoForDate(today);
+      const pendHoy = state.pendientes.filter(p => p.fecha_programada === today).length;
+
+      document.getElementById('hoy-kpis').innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">Turnos registrados hoy</div>
+          <div class="kpi-value">${turnosHoy.length}</div>
+          <div class="kpi-sub">${docs.length} estudio(s) / doctor(es)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Pre-turnos por facturar</div>
+          <div class="kpi-value" style="color:${preHoy > 0 ? 'var(--amber)' : 'inherit'};">${preHoy}</div>
+          <div class="kpi-sub">Casillas reservadas sin nombre</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Turnos confirmados</div>
+          <div class="kpi-value" style="color:var(--green);">${confHoy}</div>
+          <div class="kpi-sub">Ya facturados con nombre</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Agenda de hoy</div>
+          <div class="kpi-value" style="color:var(--purple);">${citasEsfHoy.length + pendHoy}</div>
+          <div class="kpi-sub">${citasEsfHoy.length} esfuerzo · ${pendHoy} pendiente(s)</div>
+        </div>
+      `;
+
+      const container = document.getElementById('hoy-doctors-container');
+      if (state.doctores.length === 0) {
+        container.innerHTML = `
+          <div class="empty-card" style="grid-column: 1 / -1;">
+            <h3>No hay doctores o estudios configurados todavía</h3>
+            <p>Ve a la pestaña <strong>Doctores y parámetros</strong> y carga los estudios iniciales en un clic.</p>
+            <button type="button" class="btn btn-primary" style="margin-top:10px;" onclick="switchTab('doctores')">Ir a Doctores y parámetros</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (docs.length === 0) {
+        container.innerHTML = `
+          <div class="empty-card" style="grid-column: 1 / -1;">
+            <h3>Ningún doctor tiene horario configurado para hoy</h3>
+            <p>Marca la casilla <strong>"Mostrar también doctores que no atienden hoy"</strong> si necesitas registrar un turno especial.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = docs.map(doc => {
+        const allTurns = getTurnosFor(doc.id, today);
+        const filteredTurns = query
+          ? allTurns.filter(t =>
+              (t.paciente_nombre || '').toLowerCase().includes(query) ||
+              (t.numero_factura || '').toLowerCase().includes(query) ||
+              (t.paciente_telefono || '').includes(query) ||
+              String(t.numero_turno) === query
+            )
+          : allTurns;
+
+        const quota = getEffectiveQuota(doc, today);
+        const used = allTurns.length;
+        const isFull = quota.limit !== null && used >= quota.limit;
+        const pct = quota.limit ? Math.min(100, Math.round((used / quota.limit) * 100)) : 0;
+        const barClass = isFull ? 'full' : (pct >= 80 ? 'warn' : '');
+        const preCount = allTurns.filter(t => t.estado === 'preturno').length;
+
+        let esfuerzoHtml = '';
+        if (isEsfuerzoDoctor(doc) && citasEsfHoy.length > 0) {
+          esfuerzoHtml = `
+            <div class="esfuerzo-mini-panel">
+              <div class="esfuerzo-mini-title">
+                <span>Citas agendadas para hoy (${citasEsfHoy.length})</span>
+                <span class="badge badge-purple">Orden de llegada</span>
+              </div>
+              ${citasEsfHoy.map(c => {
+                const alreadyTurn = allTurns.some(t =>
+                  (t.paciente_nombre || '').trim().toLowerCase() === c.paciente_nombre.trim().toLowerCase()
+                );
+                return `
+                  <div class="esfuerzo-mini-item">
+                    <div style="min-width:0;">
+                      <div style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.paciente_nombre)}</div>
+                      <div style="font-size:11px; color:var(--text-muted);">
+                        ${c.facturado && c.numero_factura ? `Fac. ${escapeHtml(c.numero_factura)}` : 'Sin facturar'}
+                        ${c.suspender_medicamento ? ' · <strong style="color:#92400e;">Susp. med.</strong>' : ''}
+                      </div>
+                    </div>
+                    ${alreadyTurn
+                      ? `<span class="badge badge-green">Con turno</span>`
+                      : `<button type="button" class="btn btn-xs btn-primary" onclick="assignEsfuerzoToTodayTurn('${c.id}', '${doc.id}')">+ Dar turno</button>`
+                    }
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        const turnsHtml = filteredTurns.length === 0
+          ? `<div class="empty-state">${query ? 'Sin coincidencias para la búsqueda.' : 'Aún no hay turnos registrados hoy.'}</div>`
+          : filteredTurns.map(t => {
+              const isPre = t.estado === 'preturno';
+              const displayName = isPre
+                ? (t.paciente_nombre ? `Pre-turno — ${escapeHtml(t.paciente_nombre)}` : 'Pre-turno reservado (sin nombre)')
+                : escapeHtml(t.paciente_nombre);
+
+              return `
+                <div class="turn-item ${isPre ? 'preturno' : ''}">
+                  <div class="turn-num">#${t.numero_turno}</div>
+                  <div class="turn-info">
+                    <div class="turn-name">${displayName}</div>
+                    <div class="turn-meta">
+                      ${isPre ? '<span class="badge badge-amber">Por facturar</span>' : '<span class="badge badge-green">Confirmado</span>'}
+                      ${t.numero_factura ? `<span>Fac: <strong>${escapeHtml(t.numero_factura)}</strong></span>` : ''}
+                      ${t.paciente_telefono ? `<span>Tel: ${escapeHtml(t.paciente_telefono)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="turn-btns">
+                    ${isPre
+                      ? `<button type="button" class="btn btn-xs btn-primary" onclick="openTurnoModal({ turnoId: '${t.id}', doctorId: '${doc.id}', fecha: '${today}' })">Facturar</button>`
+                      : `<button type="button" class="btn btn-xs" title="Editar turno" onclick="openTurnoModal({ turnoId: '${t.id}', doctorId: '${doc.id}', fecha: '${today}' })">Editar</button>`
+                    }
+                    <button type="button" class="btn btn-xs btn-ghost" style="color:var(--red);" title="Eliminar turno" onclick="deleteTurno('${t.id}')">✕</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+        return `
+          <article class="doc-card ${isFull ? 'full' : ''}">
+            <div class="doc-card-head">
+              <div class="doc-head-top">
+                <div>
+                  <h3 class="doc-title">${escapeHtml(doc.estudio)}</h3>
+                  <p class="doc-subtitle">${escapeHtml(doc.nombre)}${doc.horario_texto ? ` · ${escapeHtml(doc.horario_texto)}` : ''}</p>
+                </div>
+                <button type="button" class="btn btn-xs" onclick="openQuotaOverrideModal('${doc.id}', '${today}')">Ajustar cupo hoy</button>
+              </div>
+              <div class="doc-badges">
+                ${doc.solo_mismo_dia ? '<span class="badge badge-red">Solo mismo día</span>' : ''}
+                ${isEsfuerzoDoctor(doc) ? '<span class="badge badge-purple">Con cita previa</span>' : ''}
+                ${quota.isOverride ? '<span class="badge badge-blue">Cupo ajustado hoy</span>' : ''}
+                ${preCount > 0 ? `<span class="badge badge-amber">${preCount} pre-turno(s)</span>` : ''}
+                ${!doctorAttendsOn(doc, today) ? '<span class="badge badge-slate">Fuera de horario habitual</span>' : ''}
+              </div>
+              <div class="quota-block">
+                <div class="quota-meta">
+                  <span>Cupos usados hoy</span>
+                  <span class="quota-count" style="color:${isFull ? 'var(--red)' : 'var(--text)'};">
+                    ${used} / ${quota.limit === null ? 'Sin límite' : quota.limit}
+                  </span>
+                </div>
+                ${quota.limit !== null
+                  ? `<div class="progress-track"><div class="progress-bar ${barClass}" style="width:${pct}%"></div></div>`
+                  : `<div style="font-size:11.5px; color:var(--text-muted);">Cupos ilimitados por ahora (puedes fijar un límite arriba).</div>`
+                }
+              </div>
+            </div>
+
+            <div class="doc-actions">
+              <button type="button" class="btn btn-amber btn-sm" onclick="addPreturno('${doc.id}', '${today}')">+ Pre-turno</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openTurnoModal({ doctorId: '${doc.id}', fecha: '${today}' })">+ Turno facturado</button>
+            </div>
+
+            ${esfuerzoHtml}
+
+            <div class="turns-list">${turnsHtml}</div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('hoy-show-all').addEventListener('change', renderHoy);
+    document.getElementById('hoy-search').addEventListener('input', renderHoy);
+
+    function confirmQuotaIfExceeded(doc, fecha) {
+      const quota = getEffectiveQuota(doc, fecha);
+      if (quota.limit === null) return true;
+      const used = getTurnosFor(doc.id, fecha).length;
+      if (used >= quota.limit) {
+        return confirm(`⚠️ "${doc.estudio} — ${doc.nombre}" ya alcanzó el cupo de ${quota.limit} paciente(s) para esta fecha.\n\n¿Deseas agregar un turno adicional de todas formas?`);
+      }
+      return true;
+    }
+
+    async function addPreturno(doctorId, fecha) {
+      const doc = state.doctores.find(d => d.id === doctorId);
+      if (!doc) return;
+      if (!confirmQuotaIfExceeded(doc, fecha)) return;
+
+      try {
+        const created = await insertTurnoSafe({
+          doctor_id: doctorId,
+          fecha,
+          estado: 'preturno'
+        });
+        state.turnos.push(created);
+        renderAll();
+        showToast(`Pre-turno #${created.numero_turno} reservado en ${doc.estudio}`, 'warn');
+      } catch (err) {
+        showToast('Error al crear pre-turno: ' + err.message, 'error');
+      }
+    }
+
+    async function assignEsfuerzoToTodayTurn(citaId, doctorId) {
+      const cita = state.citasEsfuerzo.find(c => c.id === citaId);
+      const doc = state.doctores.find(d => d.id === doctorId);
+      if (!cita || !doc) return;
+      const today = getLocalISODate();
+      if (!confirmQuotaIfExceeded(doc, today)) return;
+
+      try {
+        const created = await insertTurnoSafe({
+          doctor_id: doctorId,
+          fecha: today,
+          estado: 'confirmado',
+          paciente_nombre: cita.paciente_nombre,
+          paciente_telefono: cita.paciente_telefono || '',
+          numero_factura: cita.numero_factura || ''
+        });
+        state.turnos.push(created);
+        renderAll();
+        showToast(`Turno #${created.numero_turno} asignado a ${cita.paciente_nombre}`, 'success');
+      } catch (err) {
+        showToast('Error al asignar turno: ' + err.message, 'error');
+      }
+    }
+
+    function openTurnoModal({ turnoId = null, doctorId, fecha, isAgendaFuture = false }) {
+      const doc = state.doctores.find(d => d.id === doctorId);
+      if (!doc) return;
+      const existing = turnoId ? state.turnos.find(t => t.id === turnoId) : null;
+      const isPromoting = existing && existing.estado === 'preturno';
+      const hasBracketNote = isPromoting && existing.paciente_nombre && existing.paciente_nombre.startsWith('[') && existing.paciente_nombre.endsWith(']');
+
+      const title = existing
+        ? (isPromoting ? `Facturar Pre-turno #${existing.numero_turno}` : `Editar Turno #${existing.numero_turno}`)
+        : (isAgendaFuture ? `Agendar paciente — ${formatShortDate(fecha)}` : `Nuevo turno facturado`);
+
+      openModal({
+        title,
+        bodyHtml: `
+          <div style="margin-bottom:12px; padding:9px 11px; background:var(--surface-alt); border:1px solid var(--border); border-radius:8px;">
+            <div style="font-weight:700;">${escapeHtml(doc.estudio)}</div>
+            <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(doc.nombre)} · ${escapeHtml(formatLongDate(fecha))}</div>
+            ${hasBracketNote ? `<div style="font-size:12px; color:var(--amber-text); margin-top:4px;">Nota del pre-turno: <strong>${escapeHtml(existing.paciente_nombre)}</strong></div>` : ''}
+          </div>
+          <form id="turno-form">
+            <div class="form-group">
+              <label for="tf-nombre">Nombre del paciente *</label>
+              <input type="text" id="tf-nombre" class="form-control" value="${hasBracketNote ? '' : escapeHtml(existing?.paciente_nombre || '')}" placeholder="Ej. María González" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="tf-telefono">Teléfono ${isAgendaFuture ? '*' : '(opcional)'}</label>
+                <input type="text" id="tf-telefono" class="form-control" value="${escapeHtml(existing?.paciente_telefono || '')}" placeholder="809-000-0000" ${isAgendaFuture ? 'required' : ''} />
+              </div>
+              <div class="form-group">
+                <label for="tf-factura">Número de factura ${isAgendaFuture ? '*' : '(opcional)'}</label>
+                <input type="text" id="tf-factura" class="form-control" value="${escapeHtml(existing?.numero_factura || '')}" placeholder="Ej. F-12345" ${isAgendaFuture ? 'required' : ''} />
+              </div>
+            </div>
+            ${existing ? `
+              <div class="form-group">
+                <label for="tf-estado">Estado del turno</label>
+                <select id="tf-estado" class="form-control">
+                  <option value="confirmado" selected>Confirmado / Facturado</option>
+                  <option value="preturno" ${(existing.estado === 'preturno' && !isPromoting) ? 'selected' : ''}>Pre-turno (sin confirmar)</option>
+                </select>
+              </div>
+            ` : ''}
+          </form>
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="submit" form="turno-form" class="btn btn-primary" id="tf-save-btn">
+            ${existing ? (isPromoting ? 'Confirmar y guardar turno' : 'Guardar cambios') : (isAgendaFuture ? 'Agendar paciente' : 'Guardar turno')}
+          </button>
+        `,
+        onMount: () => {
+          document.getElementById('tf-nombre').focus();
+          document.getElementById('turno-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nombre = document.getElementById('tf-nombre').value.trim();
+            const tel = document.getElementById('tf-telefono').value.trim();
+            const fac = document.getElementById('tf-factura').value.trim();
+            const estadoEl = document.getElementById('tf-estado');
+            const estado = estadoEl ? estadoEl.value : 'confirmado';
+
+            if (!existing && !confirmQuotaIfExceeded(doc, fecha)) return;
+
+            const btn = document.getElementById('tf-save-btn');
+            btn.disabled = true;
+
+            try {
+              if (existing) {
+                const { data, error } = await sb
+                  .from('turnos')
+                  .update({
+                    estado,
+                    paciente_nombre: estado === 'preturno' && !nombre ? null : nombre,
+                    paciente_telefono: tel || null,
+                    numero_factura: fac || null
+                  })
+                  .eq('id', existing.id)
+                  .select()
+                  .single();
+                if (error) throw error;
+                const idx = state.turnos.findIndex(t => t.id === existing.id);
+                if (idx >= 0) state.turnos[idx] = data;
+                showToast(`Turno #${data.numero_turno} actualizado`, 'success');
+              } else {
+                const created = await insertTurnoSafe({
+                  doctor_id: doctorId,
+                  fecha,
+                  estado: 'confirmado',
+                  paciente_nombre: nombre,
+                  paciente_telefono: tel,
+                  numero_factura: fac
+                });
+                state.turnos.push(created);
+                showToast(`Turno #${created.numero_turno} guardado para ${nombre}`, 'success');
+              }
+              closeModal();
+              renderAll();
+            } catch (err) {
+              btn.disabled = false;
+              showToast('Error al guardar turno: ' + err.message, 'error');
+            }
+          });
+        }
+      });
+    }
+
+    async function deleteTurno(id) {
+      const t = state.turnos.find(x => x.id === id);
+      if (!t) return;
+      const desc = t.paciente_nombre ? `#${t.numero_turno} (${t.paciente_nombre})` : `Pre-turno #${t.numero_turno}`;
+      if (!confirm(`¿Eliminar ${desc}?`)) return;
+
+      const { error } = await sb.from('turnos').delete().eq('id', id);
+      if (error) {
+        showToast('Error al eliminar turno: ' + error.message, 'error');
+        return;
+      }
+      state.turnos = state.turnos.filter(x => x.id !== id);
+      renderAll();
+      showToast('Turno eliminado', 'info');
+    }
+
+    /* ---------- AJUSTE DE CUPO SOLO POR UNA FECHA ---------- */
+    function openQuotaOverrideModal(doctorId, fecha) {
+      const doc = state.doctores.find(d => d.id === doctorId);
+      if (!doc) return;
+      const ov = getOverrideFor(doctorId, fecha);
+      const currentVal = ov ? ov.cupo_override : doc.cupo_default;
+      const isUnlimited = currentVal === null || currentVal === undefined;
+
+      openModal({
+        title: `Ajustar cupo solo para ${formatShortDate(fecha)}`,
+        bodyHtml: `
+          <p style="margin-top:0; font-size:13px; color:var(--text-muted);">
+            Este cambio afecta <strong>únicamente a esta fecha</strong> y no modifica el cupo habitual de <strong>${escapeHtml(doc.nombre)}</strong> (${doc.cupo_default === null ? 'Sin límite' : doc.cupo_default}).
+          </p>
+          <form id="ov-form">
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="ov-unlimited" ${isUnlimited ? 'checked' : ''} />
+                Sin límite de pacientes solo este día
+              </label>
+            </div>
+            <div class="form-group" id="ov-num-wrap" ${isUnlimited ? 'style="display:none;"' : ''}>
+              <label for="ov-limit">Límite máximo de pacientes para esta fecha</label>
+              <input type="number" min="0" id="ov-limit" class="form-control" value="${isUnlimited ? '' : currentVal}" placeholder="Ej. 10" />
+            </div>
+          </form>
+        `,
+        footHtml: `
+          ${ov ? `<button type="button" class="btn btn-danger-outline" id="ov-reset-btn" style="margin-right:auto;">Volver al habitual</button>` : ''}
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="submit" form="ov-form" class="btn btn-primary" id="ov-save-btn">Aplicar cambio</button>
+        `,
+        onMount: () => {
+          const chk = document.getElementById('ov-unlimited');
+          const wrap = document.getElementById('ov-num-wrap');
+          chk.addEventListener('change', () => {
+            wrap.style.display = chk.checked ? 'none' : 'block';
+          });
+
+          const resetBtn = document.getElementById('ov-reset-btn');
+          if (resetBtn) {
+            resetBtn.onclick = async () => {
+              const { error } = await sb.from('cupos_dia_override').delete().eq('id', ov.id);
+              if (error) return showToast('Error: ' + error.message, 'error');
+              state.overrides = state.overrides.filter(x => x.id !== ov.id);
+              closeModal();
+              renderAll();
+              showToast('Cupo restaurado al valor habitual', 'info');
+            };
+          }
+
+          document.getElementById('ov-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const unlim = chk.checked;
+            const raw = document.getElementById('ov-limit').value;
+            if (!unlim && (raw === '' || Number(raw) < 0)) {
+              return showToast('Ingresa un número válido de cupos.', 'warn');
+            }
+            const cupo_override = unlim ? null : Math.floor(Number(raw));
+            const btn = document.getElementById('ov-save-btn');
+            btn.disabled = true;
+
+            const { data, error } = await sb
+              .from('cupos_dia_override')
+              .upsert({ doctor_id: doctorId, fecha, cupo_override }, { onConflict: 'doctor_id,fecha' })
+              .select()
+              .single();
+
+            if (error) {
+              btn.disabled = false;
+              return showToast('Error al guardar cupo: ' + error.message, 'error');
+            }
+            const idx = state.overrides.findIndex(x => x.doctor_id === doctorId && x.fecha === fecha);
+            if (idx >= 0) state.overrides[idx] = data;
+            else state.overrides.push(data);
+            closeModal();
+            renderAll();
+            showToast('Cupo ajustado solo para esa fecha', 'success');
+          });
+        }
+      });
+    }
+
+    /* ---------- LLEGADA MÚLTIPLE (ANTES QUE EL PERSONAL) ---------- */
+    document.getElementById('btn-grupo-llegada').addEventListener('click', () => {
+      const today = getLocalISODate();
+      const docs = state.doctores.filter(d => d.activo);
+      if (docs.length === 0) return showToast('Primero agrega doctores o estudios.', 'warn');
+
+      openModal({
+        title: 'Apartar llegada múltiple (Pre-turnos)',
+        large: true,
+        bodyHtml: `
+          <p style="margin-top:0; font-size:13px; color:var(--text-muted);">
+            Indica cuántos <strong>Pre-turnos</strong> necesitas apartar en cada estudio (útil cuando llegan varios pacientes juntos antes de iniciar facturación).
+          </p>
+          <div class="form-group">
+            <label for="grp-nota">Referencia opcional (se muestra en el pre-turno hasta facturar)</label>
+            <input type="text" id="grp-nota" class="form-control" placeholder="Ej. Llegada 6:45 AM" />
+          </div>
+          <div>
+            ${docs.map(d => {
+              const quota = getEffectiveQuota(d, today);
+              const used = getTurnosFor(d.id, today).length;
+              return `
+                <div class="grupo-row">
+                  <div>
+                    <div style="font-weight:700;">${escapeHtml(d.estudio)}</div>
+                    <div style="font-size:12px; color:var(--text-muted);">
+                      ${escapeHtml(d.nombre)} · Usados hoy: <strong>${used}</strong> / ${quota.limit === null ? 'Sin límite' : quota.limit}
+                    </div>
+                  </div>
+                  <div class="grupo-counter">
+                    <button type="button" class="btn btn-sm" onclick="stepGroupInput('grp-${d.id}', -1)">−</button>
+                    <input type="number" min="0" max="50" value="0" id="grp-${d.id}" data-doc-id="${d.id}" class="form-control grp-input" />
+                    <button type="button" class="btn btn-sm" onclick="stepGroupInput('grp-${d.id}', 1)">+</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="btn btn-amber" id="grp-save-btn">Apartar pre-turnos</button>
+        `,
+        onMount: () => {
+          document.getElementById('grp-save-btn').onclick = async () => {
+            const inputs = Array.from(document.querySelectorAll('.grp-input'));
+            const items = inputs
+              .map(inp => ({ doctorId: inp.dataset.docId, qty: Math.max(0, Math.floor(Number(inp.value) || 0)) }))
+              .filter(x => x.qty > 0);
+            if (items.length === 0) return showToast('Indica al menos 1 pre-turno en algún estudio.', 'warn');
+
+            const nota = document.getElementById('grp-nota').value.trim();
+            const btn = document.getElementById('grp-save-btn');
+            btn.disabled = true;
+            btn.textContent = 'Apartando...';
+
+            let totalCreated = 0;
+            try {
+              for (const item of items) {
+                for (let i = 0; i < item.qty; i++) {
+                  const created = await insertTurnoSafe({
+                    doctor_id: item.doctorId,
+                    fecha: today,
+                    estado: 'preturno',
+                    paciente_nombre: nota ? `[${nota}]` : null
+                  });
+                  state.turnos.push(created);
+                  totalCreated++;
+                }
+              }
+              closeModal();
+              renderAll();
+              showToast(`${totalCreated} pre-turno(s) apartados correctamente`, 'success');
+            } catch (err) {
+              btn.disabled = false;
+              btn.textContent = 'Apartar pre-turnos';
+              showToast('Error al apartar grupo: ' + err.message, 'error');
+            }
+          };
+        }
+      });
+    });
+
+    function stepGroupInput(id, delta) {
+      const inp = document.getElementById(id);
+      if (!inp) return;
+      const next = Math.max(0, Math.min(50, (Number(inp.value) || 0) + delta));
+      inp.value = next;
+    }
+
+    /* ---------- EXPORTACIÓN Y CIERRE DE DÍA ---------- */
+    function buildDayExportRows(fecha) {
+      const rows = [['Tipo', 'Fecha', 'Estudio / Doctor', 'No. Turno', 'Estado', 'Paciente', 'Teléfono', 'No. Factura', 'Detalle adicional']];
+      const docMap = Object.fromEntries(state.doctores.map(d => [d.id, d]));
+
+      const turnosDia = state.turnos
+        .filter(t => t.fecha === fecha)
+        .sort((a, b) => a.doctor_id.localeCompare(b.doctor_id) || a.numero_turno - b.numero_turno);
+
+      turnosDia.forEach(t => {
+        const d = docMap[t.doctor_id];
+        rows.push([
+          'Turno',
+          fecha,
+          d ? `${d.estudio} — ${d.nombre}` : 'Doctor eliminado',
+          t.numero_turno,
+          t.estado === 'preturno' ? 'Pre-turno' : 'Confirmado',
+          t.paciente_nombre || '(sin nombre)',
+          t.paciente_telefono || '',
+          t.numero_factura || '',
+          ''
+        ]);
+      });
+
+      state.pendientes
+        .filter(p => p.fecha_programada === fecha)
+        .forEach(p => {
+          rows.push([
+            'Estudio pendiente',
+            fecha,
+            p.estudio,
+            '',
+            'Programado',
+            p.paciente_nombre,
+            p.paciente_telefono || '',
+            p.numero_factura,
+            ''
+          ]);
+        });
+
+      state.citasEsfuerzo
+        .filter(c => c.fecha === fecha)
+        .forEach(c => {
+          rows.push([
+            'Cita Prueba Esfuerzo',
+            fecha,
+            'Prueba de esfuerzo (7:00 AM)',
+            '',
+            c.facturado ? 'Facturada' : 'Sin facturar',
+            c.paciente_nombre,
+            c.paciente_telefono,
+            c.numero_factura || '',
+            `Cédula: ${c.cedula} | Médico: ${c.medico_indica} | Género: ${c.genero}${c.suspender_medicamento ? ` | Suspender: ${c.medicamento_nombre || ''} (${c.suspender_desde || ''})` : ''}`
+          ]);
+        });
+
+      return rows;
+    }
+
+    function exportDayCSV(fecha) {
+      const rows = buildDayExportRows(fecha);
+      const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+      downloadFile(`turnos_${fecha}.csv`, csv, 'text/csv;charset=utf-8;');
+    }
+
+    function exportDayJSON(fecha) {
+      const payload = {
+        fecha,
+        exportado_en: new Date().toISOString(),
+        turnos: state.turnos.filter(t => t.fecha === fecha),
+        cupos_ajustados: state.overrides.filter(o => o.fecha === fecha),
+        estudios_pendientes: state.pendientes.filter(p => p.fecha_programada === fecha),
+        citas_esfuerzo: state.citasEsfuerzo.filter(c => c.fecha === fecha)
+      };
+      downloadFile(`respaldo_turnos_${fecha}.json`, JSON.stringify(payload, null, 2), 'application/json');
+    }
+
+    document.getElementById('btn-export-hoy').addEventListener('click', () => {
+      exportDayCSV(getLocalISODate());
+      showToast('Archivo CSV descargado', 'success');
+    });
+
+    document.getElementById('btn-cierre-dia').addEventListener('click', () => {
+      const today = getLocalISODate();
+      const turnosHoy = state.turnos.filter(t => t.fecha === today);
+      const preHoy = turnosHoy.filter(t => t.estado === 'preturno').length;
+      const confHoy = turnosHoy.filter(t => t.estado === 'confirmado').length;
+      const ovHoy = state.overrides.filter(o => o.fecha === today).length;
+
+      const byDoc = state.doctores.map(d => ({
+        label: `${d.estudio} — ${d.nombre}`,
+        count: turnosHoy.filter(t => t.doctor_id === d.id).length
+      })).filter(x => x.count > 0);
+
+      openModal({
+        title: `Cierre de día — ${formatShortDate(today)}`,
+        bodyHtml: `
+          <div class="summary-box">
+            <div class="summary-line"><span>Total turnos de hoy</span><strong>${turnosHoy.length}</strong></div>
+            <div class="summary-line"><span>Confirmados / facturados</span><strong>${confHoy}</strong></div>
+            <div class="summary-line"><span>Pre-turnos sin confirmar</span><strong style="color:${preHoy ? 'var(--amber)' : 'inherit'};">${preHoy}</strong></div>
+            <div class="summary-line"><span>Ajustes de cupo temporales de hoy</span><strong>${ovHoy}</strong></div>
+          </div>
+
+          ${byDoc.length > 0 ? `
+            <div class="summary-box">
+              <div style="font-weight:700; font-size:12px; color:var(--text-muted); text-transform:uppercase; margin-bottom:6px;">Desglose por doctor / estudio</div>
+              ${byDoc.map(x => `<div class="summary-line"><span>${escapeHtml(x.label)}</span><strong>${x.count}</strong></div>`).join('')}
+            </div>
+          ` : ''}
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+            <button type="button" class="btn" id="cd-dl-csv">Descargar CSV (Excel)</button>
+            <button type="button" class="btn" id="cd-dl-json">Descargar respaldo JSON</button>
+          </div>
+
+          <div style="background:var(--red-soft); border:1px solid #fecaca; border-radius:8px; padding:12px; font-size:12.5px; color:var(--red-text);">
+            <strong>Al confirmar el cierre de día:</strong> se eliminarán únicamente los <strong>${turnosHoy.length} turno(s) de hoy</strong> y los ajustes de cupo de hoy para dejar los contadores en 0.
+            <br/><span style="color:#7f1d1d;">NO se borrarán turnos de días futuros, estudios pendientes ni citas de prueba de esfuerzo.</span>
+          </div>
+
+          <div class="form-group" style="margin-top:14px;">
+            <label class="checkbox-label">
+              <input type="checkbox" id="cd-auto-dl" checked />
+              Descargar automáticamente el CSV antes de reiniciar
+            </label>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="cd-confirm-word">Escribe <strong>CERRAR</strong> para habilitar el reinicio</label>
+            <input type="text" id="cd-confirm-word" class="form-control" placeholder="CERRAR" autocomplete="off" />
+          </div>
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="cd-confirm-btn" disabled>Cerrar día y reiniciar contadores</button>
+        `,
+        onMount: () => {
+          document.getElementById('cd-dl-csv').onclick = () => exportDayCSV(today);
+          document.getElementById('cd-dl-json').onclick = () => exportDayJSON(today);
+
+          const inp = document.getElementById('cd-confirm-word');
+          const btn = document.getElementById('cd-confirm-btn');
+          inp.addEventListener('input', () => {
+            btn.disabled = inp.value.trim().toUpperCase() !== 'CERRAR';
+          });
+
+          btn.onclick = async () => {
+            btn.disabled = true;
+            btn.textContent = 'Cerrando...';
+            if (document.getElementById('cd-auto-dl').checked) {
+              exportDayCSV(today);
+            }
+            const [tDel, oDel] = await Promise.all([
+              sb.from('turnos').delete().eq('fecha', today),
+              sb.from('cupos_dia_override').delete().eq('fecha', today)
+            ]);
+            if (tDel.error || oDel.error) {
+              btn.disabled = false;
+              btn.textContent = 'Cerrar día y reiniciar contadores';
+              return showToast('Error al cerrar día: ' + (tDel.error || oDel.error).message, 'error');
+            }
+            state.turnos = state.turnos.filter(t => t.fecha !== today);
+            state.overrides = state.overrides.filter(o => o.fecha !== today);
+            closeModal();
+            renderAll();
+            showToast('Cierre de día completado. Contadores en 0.', 'success', 4500);
+          };
+        }
+      });
+    });
+
+    /* =====================================================================
+       PESTAÑA 2: CALENDARIO Y AGENDA
+       ===================================================================== */
+    function renderCalendario() {
+      const y = state.calYear;
+      const m = state.calMonth;
+      const today = getLocalISODate();
+      document.getElementById('cal-month-title').textContent = `${MESES[m]} ${y}`;
+
+      const firstOfMonth = new Date(y, m, 1);
+      const startOffset = (firstOfMonth.getDay() + 6) % 7;
+      const startDate = new Date(y, m, 1 - startOffset);
+
+      const cells = [];
+      for (let i = 0; i < 42; i++) {
+        const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+        const iso = getLocalISODate(cur);
+        const inMonth = cur.getMonth() === m;
+        const docsDay = state.doctores.filter(d => doctorAttendsOn(d, iso));
+        const turnosDay = state.turnos.filter(t => t.fecha === iso).length;
+        const pendDay = state.pendientes.filter(p => p.fecha_programada === iso).length;
+        const esfDay = state.citasEsfuerzo.filter(c => c.fecha === iso).length;
+
+        cells.push(`
+          <button type="button" class="cal-day ${inMonth ? '' : 'other-month'} ${iso === today ? 'today' : ''} ${iso === state.calSelectedDate ? 'selected' : ''}" onclick="selectCalDay('${iso}')">
+            <div class="cal-day-num">
+              <span>${cur.getDate()}</span>
+              ${iso === today ? '<span class="cal-today-tag">Hoy</span>' : ''}
+            </div>
+            ${docsDay.length > 0 ? `<div class="cal-chip docs">${docsDay.length} doc(s)</div>` : ''}
+            ${turnosDay > 0 ? `<div class="cal-chip turnos">${turnosDay} turno(s)</div>` : ''}
+            ${pendDay > 0 ? `<div class="cal-chip pend">${pendDay} pend.</div>` : ''}
+            ${esfDay > 0 ? `<div class="cal-chip esf">${esfDay} esfuerzo</div>` : ''}
+          </button>
+        `);
+      }
+      document.getElementById('cal-grid').innerHTML = cells.join('');
+      renderCalDayDetail();
+    }
+
+    function selectCalDay(iso) {
+      state.calSelectedDate = iso;
+      renderCalendario();
+    }
+
+    function renderCalDayDetail() {
+      const iso = state.calSelectedDate;
+      const today = getLocalISODate();
+      const isFuture = iso > today;
+      const showAll = document.getElementById('cal-show-all-docs').checked;
+
+      document.getElementById('cal-selected-title').textContent = formatLongDate(iso);
+
+      const docs = state.doctores.filter(d => {
+        if (!d.activo) return false;
+        if (showAll) return true;
+        return doctorAttendsOn(d, iso) || getTurnosFor(d.id, iso).length > 0;
+      });
+
+      const pendDay = state.pendientes.filter(p => p.fecha_programada === iso);
+      const esfDay = getCitasEsfuerzoForDate(iso);
+
+      let html = '';
+
+      if (docs.length === 0) {
+        html += `<div class="empty-state">No hay doctores programados para este día.</div>`;
+      } else {
+        html += docs.map(doc => {
+          const turns = getTurnosFor(doc.id, iso);
+          const quota = getEffectiveQuota(doc, iso);
+          const blockedSameDay = doc.solo_mismo_dia && isFuture;
+
+          return `
+            <div class="cal-doc-box">
+              <div class="cal-doc-box-head">
+                <div>
+                  <div style="font-weight:700;">${escapeHtml(doc.estudio)}</div>
+                  <div style="font-size:12px; color:var(--text-muted);">
+                    ${escapeHtml(doc.nombre)}${doc.horario_texto ? ` · ${escapeHtml(doc.horario_texto)}` : ''}
+                  </div>
+                  <div style="margin-top:4px; display:flex; gap:5px; flex-wrap:wrap;">
+                    <span class="badge ${quota.limit !== null && turns.length >= quota.limit ? 'badge-red' : 'badge-teal'}">
+                      ${turns.length} / ${quota.limit === null ? 'Sin límite' : quota.limit}
+                    </span>
+                    ${quota.isOverride ? '<span class="badge badge-blue">Cupo ajustado</span>' : ''}
+                    ${doc.solo_mismo_dia ? '<span class="badge badge-red">Solo mismo día</span>' : ''}
+                  </div>
+                </div>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs" onclick="openQuotaOverrideModal('${doc.id}', '${iso}')">Cupo</button>
+                  <button type="button" class="btn btn-xs btn-primary" ${blockedSameDay ? 'disabled' : ''} onclick="openTurnoModal({ doctorId: '${doc.id}', fecha: '${iso}', isAgendaFuture: ${isFuture} })">
+                    + Agendar
+                  </button>
+                </div>
+              </div>
+              ${blockedSameDay ? `<div class="cal-notice">Este doctor solo permite facturación el mismo día del estudio.</div>` : ''}
+              ${turns.length === 0
+                ? `<div style="font-size:12px; color:var(--text-muted);">Sin pacientes agendados.</div>`
+                : turns.map(t => `
+                    <div class="turn-item ${t.estado === 'preturno' ? 'preturno' : ''}" style="margin-top:6px;">
+                      <div class="turn-num" style="width:28px; height:26px; font-size:11.5px;">#${t.numero_turno}</div>
+                      <div class="turn-info">
+                        <div class="turn-name" style="font-size:12.5px;">${t.estado === 'preturno' ? (t.paciente_nombre ? `Pre-turno — ${escapeHtml(t.paciente_nombre)}` : 'Pre-turno') : escapeHtml(t.paciente_nombre)}</div>
+                        <div class="turn-meta">
+                          ${t.numero_factura ? `<span>Fac: <strong>${escapeHtml(t.numero_factura)}</strong></span>` : ''}
+                          ${t.paciente_telefono ? `<span>Tel: ${escapeHtml(t.paciente_telefono)}</span>` : ''}
+                        </div>
+                      </div>
+                      <div class="turn-btns">
+                        <button type="button" class="btn btn-xs" onclick="openTurnoModal({ turnoId: '${t.id}', doctorId: '${doc.id}', fecha: '${iso}', isAgendaFuture: ${isFuture} })">Editar</button>
+                        <button type="button" class="btn btn-xs btn-ghost" style="color:var(--red);" onclick="deleteTurno('${t.id}')">✕</button>
+                      </div>
+                    </div>
+                  `).join('')
+              }
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (esfDay.length > 0) {
+        html += `
+          <div class="cal-doc-box" style="background:#f5f3ff; border-color:#ddd6fe;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+              <span style="font-weight:700; color:var(--purple-text);">Citas de Prueba de Esfuerzo (${esfDay.length})</span>
+              <button type="button" class="btn btn-xs" onclick="openEsfuerzoModal(null, '${iso}')">+ Cita</button>
+            </div>
+            ${esfDay.map(c => `
+              <div style="font-size:12.5px; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid #ede9fe;">
+                <span><strong>${escapeHtml(c.paciente_nombre)}</strong> · ${c.facturado ? `Fac. ${escapeHtml(c.numero_factura || '')}` : 'Sin facturar'}</span>
+                <button type="button" class="btn btn-xs" onclick="openPrintEsfuerzo('${c.id}')">Imprimir</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (getDayOfWeek(iso) >= 1 && getDayOfWeek(iso) <= 5) {
+        html += `
+          <div style="margin-bottom:12px;">
+            <button type="button" class="btn btn-sm" style="width:100%;" onclick="openEsfuerzoModal(null, '${iso}')">+ Agendar Prueba de Esfuerzo para este día</button>
+          </div>
+        `;
+      }
+
+      if (pendDay.length > 0) {
+        html += `
+          <div class="cal-doc-box" style="background:#eff6ff; border-color:#bfdbfe;">
+            <div style="font-weight:700; color:var(--blue-text); margin-bottom:6px;">Estudios pendientes sin doctor (${pendDay.length})</div>
+            ${pendDay.map(p => `
+              <div style="font-size:12.5px; padding:4px 0; border-bottom:1px solid #dbeafe;">
+                <span class="badge badge-blue">${escapeHtml(p.estudio)}</span>
+                <strong>${escapeHtml(p.paciente_nombre)}</strong> · Fac. ${escapeHtml(p.numero_factura)}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      document.getElementById('cal-day-detail').innerHTML = html;
+    }
+
+    document.getElementById('cal-prev-month').addEventListener('click', () => {
+      state.calMonth--;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      renderCalendario();
+    });
+    document.getElementById('cal-next-month').addEventListener('click', () => {
+      state.calMonth++;
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderCalendario();
+    });
+    document.getElementById('cal-today-btn').addEventListener('click', () => {
+      const now = new Date();
+      state.calYear = now.getFullYear();
+      state.calMonth = now.getMonth();
+      state.calSelectedDate = getLocalISODate(now);
+      renderCalendario();
+    });
+    document.getElementById('cal-show-all-docs').addEventListener('change', renderCalDayDetail);
+
+    /* =====================================================================
+       PESTAÑA 3: ESTUDIOS PENDIENTES (SIN DOCTOR)
+       ===================================================================== */
+    function getFilteredPendientes() {
+      const today = getLocalISODate();
+      const q = document.getElementById('pend-search').value.trim().toLowerCase();
+      const estFilter = document.getElementById('pend-filter-estudio').value;
+      const rangeFilter = document.getElementById('pend-filter-rango').value;
+
+      return state.pendientes
+        .filter(p => {
+          if (rangeFilter === 'proximos' && p.fecha_programada < today) return false;
+          if (rangeFilter === 'hoy' && p.fecha_programada !== today) return false;
+          if (rangeFilter === 'pasados' && p.fecha_programada >= today) return false;
+          if (estFilter) {
+            if (estFilter === 'Otro') {
+              if (ESTUDIOS_BASE_PENDIENTES.includes(p.estudio)) return false;
+            } else if (p.estudio !== estFilter) {
+              return false;
+            }
+          }
+          if (q) {
+            const hay = `${p.paciente_nombre} ${p.paciente_telefono || ''} ${p.numero_factura} ${p.estudio}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => a.fecha_programada.localeCompare(b.fecha_programada));
+    }
+
+    function renderPendientes() {
+      const today = getLocalISODate();
+      const list = getFilteredPendientes();
+      const wrap = document.getElementById('pend-table-wrap');
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="empty-state">No hay estudios pendientes que coincidan con el filtro actual.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha programada</th>
+              <th>Estudio</th>
+              <th>Paciente</th>
+              <th>Teléfono</th>
+              <th>No. Factura</th>
+              <th style="width:150px;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(p => {
+              let tag = '';
+              if (p.fecha_programada === today) tag = '<span class="badge badge-teal">Hoy</span>';
+              else if (p.fecha_programada < today) tag = '<span class="badge badge-red">Pasado</span>';
+              return `
+                <tr>
+                  <td>
+                    <div style="font-weight:700;">${escapeHtml(formatShortDate(p.fecha_programada))}</div>
+                    ${tag}
+                  </td>
+                  <td><span class="badge badge-blue">${escapeHtml(p.estudio)}</span></td>
+                  <td style="font-weight:600;">${escapeHtml(p.paciente_nombre)}</td>
+                  <td>${escapeHtml(p.paciente_telefono || '—')}</td>
+                  <td><strong>${escapeHtml(p.numero_factura)}</strong></td>
+                  <td>
+                    <div class="row-actions">
+                      <button type="button" class="btn btn-xs" onclick="openPendienteModal('${p.id}')">Editar</button>
+                      <button type="button" class="btn btn-xs btn-danger-outline" onclick="deletePendiente('${p.id}')">Quitar</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById('pend-search').addEventListener('input', renderPendientes);
+    document.getElementById('pend-filter-estudio').addEventListener('change', renderPendientes);
+    document.getElementById('pend-filter-rango').addEventListener('change', renderPendientes);
+    document.getElementById('btn-add-pend').addEventListener('click', () => openPendienteModal(null));
+
+    document.getElementById('btn-export-pend').addEventListener('click', () => {
+      const list = getFilteredPendientes();
+      const rows = [['Fecha programada', 'Estudio', 'Paciente', 'Teléfono', 'No. Factura']];
+      list.forEach(p => rows.push([p.fecha_programada, p.estudio, p.paciente_nombre, p.paciente_telefono || '', p.numero_factura]));
+      const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+      downloadFile(`estudios_pendientes_${getLocalISODate()}.csv`, csv, 'text/csv;charset=utf-8;');
+      showToast('CSV de estudios pendientes descargado', 'success');
+    });
+
+    function openPendienteModal(id = null) {
+      const existing = id ? state.pendientes.find(x => x.id === id) : null;
+      const isCustomEstudio = existing && !ESTUDIOS_BASE_PENDIENTES.includes(existing.estudio);
+      const selectedEstudio = existing ? (isCustomEstudio ? 'Otro' : existing.estudio) : 'Holter';
+
+      openModal({
+        title: existing ? 'Editar estudio pendiente' : 'Nuevo estudio pendiente',
+        bodyHtml: `
+          <form id="pend-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="pf-estudio">Estudio *</label>
+                <select id="pf-estudio" class="form-control" required>
+                  ${ESTUDIOS_BASE_PENDIENTES.map(e => `<option value="${e}" ${selectedEstudio === e ? 'selected' : ''}>${e}</option>`).join('')}
+                  <option value="Otro" ${selectedEstudio === 'Otro' ? 'selected' : ''}>Otro...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="pf-fecha">Fecha programada *</label>
+                <input type="date" id="pf-fecha" class="form-control" value="${escapeHtml(existing?.fecha_programada || getLocalISODate())}" required />
+              </div>
+            </div>
+            <div class="form-group ${selectedEstudio === 'Otro' ? '' : 'hidden'}" id="pf-otro-wrap">
+              <label for="pf-otro">Nombre del estudio *</label>
+              <input type="text" id="pf-otro" class="form-control" value="${isCustomEstudio ? escapeHtml(existing.estudio) : ''}" placeholder="Especificar estudio" />
+            </div>
+            <div class="form-group">
+              <label for="pf-nombre">Nombre del paciente *</label>
+              <input type="text" id="pf-nombre" class="form-control" value="${escapeHtml(existing?.paciente_nombre || '')}" placeholder="Ej. Juan Pérez" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="pf-telefono">Teléfono</label>
+                <input type="text" id="pf-telefono" class="form-control" value="${escapeHtml(existing?.paciente_telefono || '')}" placeholder="809-000-0000" />
+              </div>
+              <div class="form-group">
+                <label for="pf-factura">Número de factura *</label>
+                <input type="text" id="pf-factura" class="form-control" value="${escapeHtml(existing?.numero_factura || '')}" placeholder="Ej. F-98765" required />
+              </div>
+            </div>
+          </form>
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="submit" form="pend-form" class="btn btn-primary" id="pf-save-btn">
+            ${existing ? 'Guardar cambios' : 'Agregar estudio'}
+          </button>
+        `,
+        onMount: () => {
+          const sel = document.getElementById('pf-estudio');
+          const otroWrap = document.getElementById('pf-otro-wrap');
+          sel.addEventListener('change', () => {
+            otroWrap.classList.toggle('hidden', sel.value !== 'Otro');
+          });
+
+          document.getElementById('pend-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const est = sel.value === 'Otro' ? document.getElementById('pf-otro').value.trim() : sel.value;
+            if (!est) return showToast('Escribe el nombre del estudio.', 'warn');
+
+            const payload = {
+              estudio: est,
+              fecha_programada: document.getElementById('pf-fecha').value,
+              paciente_nombre: document.getElementById('pf-nombre').value.trim(),
+              paciente_telefono: document.getElementById('pf-telefono').value.trim() || null,
+              numero_factura: document.getElementById('pf-factura').value.trim()
+            };
+
+            const btn = document.getElementById('pf-save-btn');
+            btn.disabled = true;
+
+            try {
+              if (existing) {
+                const { data, error } = await sb.from('estudios_pendientes').update(payload).eq('id', existing.id).select().single();
+                if (error) throw error;
+                const idx = state.pendientes.findIndex(x => x.id === existing.id);
+                if (idx >= 0) state.pendientes[idx] = data;
+                showToast('Estudio pendiente actualizado', 'success');
+              } else {
+                const { data, error } = await sb.from('estudios_pendientes').insert(payload).select().single();
+                if (error) throw error;
+                state.pendientes.push(data);
+                showToast('Estudio pendiente registrado', 'success');
+              }
+              closeModal();
+              renderAll();
+            } catch (err) {
+              btn.disabled = false;
+              showToast('Error al guardar: ' + err.message, 'error');
+            }
+          });
+        }
+      });
+    }
+
+    async function deletePendiente(id) {
+      const p = state.pendientes.find(x => x.id === id);
+      if (!p) return;
+      if (!confirm(`¿Quitar "${p.estudio} — ${p.paciente_nombre}" de la lista de pendientes?`)) return;
+      const { error } = await sb.from('estudios_pendientes').delete().eq('id', id);
+      if (error) return showToast('Error: ' + error.message, 'error');
+      state.pendientes = state.pendientes.filter(x => x.id !== id);
+      renderAll();
+      showToast('Registro eliminado', 'info');
+    }
+
+    /* =====================================================================
+       PESTAÑA 4: CITAS DE PRUEBA DE ESFUERZO + IMPRESIÓN
+       ===================================================================== */
+    function getFilteredEsfuerzo() {
+      const today = getLocalISODate();
+      const q = document.getElementById('esf-search').value.trim().toLowerCase();
+      const range = document.getElementById('esf-filter-rango').value;
+      const fac = document.getElementById('esf-filter-factura').value;
+
+      return state.citasEsfuerzo
+        .filter(c => {
+          if (range === 'proximas' && c.fecha < today) return false;
+          if (range === 'hoy' && c.fecha !== today) return false;
+          if (fac === 'si' && !c.facturado) return false;
+          if (fac === 'no' && c.facturado) return false;
+          if (q) {
+            const hay = `${c.paciente_nombre} ${c.cedula} ${c.paciente_telefono} ${c.medico_indica} ${c.numero_factura || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.created_at || '').localeCompare(b.created_at || ''));
+    }
+
+    function renderEsfuerzo() {
+      const today = getLocalISODate();
+      const list = getFilteredEsfuerzo();
+      const wrap = document.getElementById('esf-table-wrap');
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="empty-state">No hay citas de prueba de esfuerzo que coincidan con el filtro actual.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha (7:00 AM)</th>
+              <th>Paciente</th>
+              <th>Cédula / Teléfono</th>
+              <th>Médico que indica</th>
+              <th>Medicamento</th>
+              <th>Facturación</th>
+              <th style="width:210px;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(c => {
+              const genLabel = c.genero === 'hombre' ? 'Hombre' : (c.genero === 'mujer' ? 'Mujer' : 'General');
+              return `
+                <tr>
+                  <td>
+                    <div style="font-weight:700;">${escapeHtml(formatShortDate(c.fecha))}</div>
+                    ${c.fecha === today ? '<span class="badge badge-teal">Hoy</span>' : ''}
+                  </td>
+                  <td>
+                    <div style="font-weight:700;">${escapeHtml(c.paciente_nombre)}</div>
+                    <span class="badge badge-slate">${genLabel}</span>
+                  </td>
+                  <td>
+                    <div>${escapeHtml(c.cedula)}</div>
+                    <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(c.paciente_telefono)}</div>
+                  </td>
+                  <td>${escapeHtml(c.medico_indica)}</td>
+                  <td>
+                    ${c.suspender_medicamento
+                      ? `<span class="badge badge-amber">Suspender</span><div style="font-size:12px; margin-top:2px;"><strong>${escapeHtml(c.medicamento_nombre || '')}</strong><br/>${escapeHtml(c.suspender_desde || '')}</div>`
+                      : '<span style="color:var(--text-muted); font-size:12px;">No requiere</span>'
+                    }
+                  </td>
+                  <td>
+                    ${c.facturado
+                      ? `<span class="badge badge-green">Facturado</span><div style="font-size:12px; margin-top:2px;"><strong>${escapeHtml(c.numero_factura || 'Sin #')}</strong></div>`
+                      : '<span class="badge badge-red">Sin facturar</span>'
+                    }
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button type="button" class="btn btn-xs btn-primary" onclick="openPrintEsfuerzo('${c.id}')">Imprimir</button>
+                      <button type="button" class="btn btn-xs" onclick="openEsfuerzoModal('${c.id}')">Editar</button>
+                      <button type="button" class="btn btn-xs btn-ghost" style="color:var(--red);" onclick="deleteEsfuerzo('${c.id}')">✕</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById('esf-search').addEventListener('input', renderEsfuerzo);
+    document.getElementById('esf-filter-rango').addEventListener('change', renderEsfuerzo);
+    document.getElementById('esf-filter-factura').addEventListener('change', renderEsfuerzo);
+    document.getElementById('btn-add-esf').addEventListener('click', () => openEsfuerzoModal(null));
+
+    document.getElementById('btn-export-esf').addEventListener('click', () => {
+      const list = getFilteredEsfuerzo();
+      const rows = [['Fecha', 'Paciente', 'Género', 'Cédula', 'Teléfono', 'Médico indica', 'Suspender medicamento', 'Medicamento', 'Desde cuándo', 'Facturado', 'No. Factura']];
+      list.forEach(c => rows.push([
+        c.fecha, c.paciente_nombre, c.genero, c.cedula, c.paciente_telefono, c.medico_indica,
+        c.suspender_medicamento ? 'Sí' : 'No', c.medicamento_nombre || '', c.suspender_desde || '',
+        c.facturado ? 'Sí' : 'No', c.numero_factura || ''
+      ]));
+      const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+      downloadFile(`citas_prueba_esfuerzo_${getLocalISODate()}.csv`, csv, 'text/csv;charset=utf-8;');
+      showToast('CSV de citas de esfuerzo descargado', 'success');
+    });
+
+    function openEsfuerzoModal(id = null, prefillFecha = null) {
+      const existing = id ? state.citasEsfuerzo.find(x => x.id === id) : null;
+      const defaultFecha = existing ? existing.fecha : (prefillFecha || getNextWeekdayISO());
+
+      openModal({
+        title: existing ? 'Editar cita de Prueba de Esfuerzo' : 'Nueva cita de Prueba de Esfuerzo',
+        large: true,
+        bodyHtml: `
+          <form id="esf-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="ef-fecha">Fecha de la cita * (Lunes a viernes, 7:00 AM)</label>
+                <input type="date" id="ef-fecha" class="form-control" value="${escapeHtml(defaultFecha)}" required />
+                <div id="ef-weekend-warn" class="form-help hidden" style="color:var(--red); font-weight:600;">
+                  Atención: las pruebas de esfuerzo se realizan habitualmente de lunes a viernes.
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="ef-genero">Género (define la plantilla a imprimir) *</label>
+                <select id="ef-genero" class="form-control" required>
+                  <option value="hombre" ${existing?.genero === 'hombre' ? 'selected' : ''}>Hombre</option>
+                  <option value="mujer" ${existing?.genero === 'mujer' ? 'selected' : ''}>Mujer</option>
+                  <option value="general" ${(!existing || existing.genero === 'general') ? 'selected' : ''}>General</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="ef-nombre">Nombre completo del paciente *</label>
+              <input type="text" id="ef-nombre" class="form-control" value="${escapeHtml(existing?.paciente_nombre || '')}" placeholder="Ej. Carlos Ramírez" required />
+            </div>
+
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="ef-telefono">Teléfono *</label>
+                <input type="text" id="ef-telefono" class="form-control" value="${escapeHtml(existing?.paciente_telefono || '')}" placeholder="809-000-0000" required />
+              </div>
+              <div class="form-group">
+                <label for="ef-cedula">Número de cédula *</label>
+                <input type="text" id="ef-cedula" class="form-control" value="${escapeHtml(existing?.cedula || '')}" placeholder="001-0000000-0" required />
+              </div>
+              <div class="form-group">
+                <label for="ef-medico">Médico que indica *</label>
+                <input type="text" id="ef-medico" class="form-control" value="${escapeHtml(existing?.medico_indica || '')}" placeholder="Ej. Dr. Morales" required />
+              </div>
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="ef-susp-chk" ${existing?.suspender_medicamento ? 'checked' : ''} />
+                ¿Necesita suspender algún medicamento?
+              </label>
+            </div>
+            <div id="ef-susp-box" class="conditional-box ${existing?.suspender_medicamento ? '' : 'hidden'}">
+              <div class="form-row">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="ef-med-nombre">Nombre del medicamento(s) *</label>
+                  <input type="text" id="ef-med-nombre" class="form-control" value="${escapeHtml(existing?.medicamento_nombre || '')}" placeholder="Ej. Atenolol, Metoprolol..." />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="ef-med-desde">¿Desde cuándo suspenderlo? *</label>
+                  <input type="text" id="ef-med-desde" class="form-control" value="${escapeHtml(existing?.suspender_desde || '')}" placeholder="Ej. 48 horas antes / Desde el martes" />
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="ef-fac-chk" ${existing?.facturado ? 'checked' : ''} />
+                ¿Ya se facturó?
+              </label>
+            </div>
+            <div id="ef-fac-box" class="conditional-box ${existing?.facturado ? '' : 'hidden'}">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="ef-fac-num">Número de factura *</label>
+                <input type="text" id="ef-fac-num" class="form-control" value="${escapeHtml(existing?.numero_factura || '')}" placeholder="Ej. F-44556" />
+              </div>
+            </div>
+          </form>
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="btn" id="ef-save-print-btn">Guardar e imprimir hoja</button>
+          <button type="submit" form="esf-form" class="btn btn-primary" id="ef-save-btn">${existing ? 'Guardar cambios' : 'Guardar cita'}</button>
+        `,
+        onMount: () => {
+          const fechaEl = document.getElementById('ef-fecha');
+          const warnEl = document.getElementById('ef-weekend-warn');
+          const checkWeekend = () => {
+            if (!fechaEl.value) return warnEl.classList.add('hidden');
+            const dow = getDayOfWeek(fechaEl.value);
+            warnEl.classList.toggle('hidden', dow !== 0 && dow !== 6);
+          };
+          fechaEl.addEventListener('change', checkWeekend);
+          checkWeekend();
+
+          const suspChk = document.getElementById('ef-susp-chk');
+          const suspBox = document.getElementById('ef-susp-box');
+          suspChk.addEventListener('change', () => suspBox.classList.toggle('hidden', !suspChk.checked));
+
+          const facChk = document.getElementById('ef-fac-chk');
+          const facBox = document.getElementById('ef-fac-box');
+          facChk.addEventListener('change', () => facBox.classList.toggle('hidden', !facChk.checked));
+
+          async function saveCita(shouldPrint) {
+            const form = document.getElementById('esf-form');
+            if (!form.reportValidity()) return;
+
+            const susp = suspChk.checked;
+            const medNombre = document.getElementById('ef-med-nombre').value.trim();
+            const medDesde = document.getElementById('ef-med-desde').value.trim();
+            if (susp && (!medNombre || !medDesde)) {
+              return showToast('Completa el nombre del medicamento y desde cuándo suspenderlo.', 'warn');
+            }
+
+            const fac = facChk.checked;
+            const facNum = document.getElementById('ef-fac-num').value.trim();
+            if (fac && !facNum) {
+              return showToast('Ingresa el número de factura.', 'warn');
+            }
+
+            const payload = {
+              fecha: fechaEl.value,
+              paciente_nombre: document.getElementById('ef-nombre').value.trim(),
+              paciente_telefono: document.getElementById('ef-telefono').value.trim(),
+              genero: document.getElementById('ef-genero').value,
+              cedula: document.getElementById('ef-cedula').value.trim(),
+              medico_indica: document.getElementById('ef-medico').value.trim(),
+              suspender_medicamento: susp,
+              medicamento_nombre: susp ? medNombre : null,
+              suspender_desde: susp ? medDesde : null,
+              facturado: fac,
+              numero_factura: fac ? facNum : null
+            };
+
+            const b1 = document.getElementById('ef-save-btn');
+            const b2 = document.getElementById('ef-save-print-btn');
+            b1.disabled = true; b2.disabled = true;
+
+            try {
+              let saved;
+              if (existing) {
+                const { data, error } = await sb.from('citas_esfuerzo').update(payload).eq('id', existing.id).select().single();
+                if (error) throw error;
+                saved = data;
+                const idx = state.citasEsfuerzo.findIndex(x => x.id === existing.id);
+                if (idx >= 0) state.citasEsfuerzo[idx] = saved;
+                showToast('Cita actualizada correctamente', 'success');
+              } else {
+                const { data, error } = await sb.from('citas_esfuerzo').insert(payload).select().single();
+                if (error) throw error;
+                saved = data;
+                state.citasEsfuerzo.push(saved);
+                showToast('Cita de prueba de esfuerzo registrada', 'success');
+              }
+              closeModal();
+              renderAll();
+              if (shouldPrint) openPrintEsfuerzo(saved.id);
+            } catch (err) {
+              b1.disabled = false; b2.disabled = false;
+              showToast('Error al guardar cita: ' + err.message, 'error');
+            }
+          }
+
+          document.getElementById('esf-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            saveCita(false);
+          });
+          document.getElementById('ef-save-print-btn').addEventListener('click', () => saveCita(true));
+        }
+      });
+    }
+
+    async function deleteEsfuerzo(id) {
+      const c = state.citasEsfuerzo.find(x => x.id === id);
+      if (!c) return;
+      if (!confirm(`¿Eliminar la cita de Prueba de Esfuerzo de ${c.paciente_nombre} (${formatShortDate(c.fecha)})?`)) return;
+      const { error } = await sb.from('citas_esfuerzo').delete().eq('id', id);
+      if (error) return showToast('Error: ' + error.message, 'error');
+      state.citasEsfuerzo = state.citasEsfuerzo.filter(x => x.id !== id);
+      renderAll();
+      showToast('Cita eliminada', 'info');
+    }
+
+    function buildPrintSheetHtml(cita) {
+      const plantillas = getPlantillas();
+      const tpl = plantillas[cita.genero] || plantillas.general;
+      const genLabel = cita.genero === 'hombre' ? 'Hombre' : (cita.genero === 'mujer' ? 'Mujer' : 'General');
+
+      return `
+        <div class="print-preview-frame">
+          <div class="sheet-header">
+            <div>
+              <h1>${escapeHtml(CLINICA_NOMBRE)}</h1>
+              <p>${escapeHtml(tpl.titulo)}</p>
+            </div>
+            <div class="sheet-badge">Cita Prueba de Esfuerzo</div>
+          </div>
+
+          <div class="sheet-grid">
+            <div>
+              <div class="sheet-field-label">Paciente</div>
+              <div class="sheet-field-val">${escapeHtml(cita.paciente_nombre)}</div>
+            </div>
+            <div>
+              <div class="sheet-field-label">Fecha y hora de llegada</div>
+              <div class="sheet-field-val">${escapeHtml(formatLongDate(cita.fecha))} · ${escapeHtml(tpl.hora)}</div>
+            </div>
+            <div>
+              <div class="sheet-field-label">Cédula</div>
+              <div class="sheet-field-val">${escapeHtml(cita.cedula)}</div>
+            </div>
+            <div>
+              <div class="sheet-field-label">Teléfono</div>
+              <div class="sheet-field-val">${escapeHtml(cita.paciente_telefono)}</div>
+            </div>
+            <div>
+              <div class="sheet-field-label">Médico que indica</div>
+              <div class="sheet-field-val">${escapeHtml(cita.medico_indica)}</div>
+            </div>
+            <div>
+              <div class="sheet-field-label">Plantilla / Estado de facturación</div>
+              <div class="sheet-field-val">
+                ${genLabel} · ${cita.facturado ? `Facturado (No. ${escapeHtml(cita.numero_factura || '')})` : 'Pendiente de facturar'}
+              </div>
+            </div>
+          </div>
+
+          ${cita.suspender_medicamento ? `
+            <div class="sheet-med-box">
+              <h4>⚠ Importante — Suspensión de medicamento</h4>
+              <p>
+                <strong>Medicamento(s):</strong> ${escapeHtml(cita.medicamento_nombre || '—')}<br/>
+                <strong>Suspender desde:</strong> ${escapeHtml(cita.suspender_desde || '—')}
+              </p>
+            </div>
+          ` : ''}
+
+          <div class="sheet-reqs">
+            <h3>Requerimientos y preparación para el estudio</h3>
+            <ul>
+              ${(tpl.items || []).map(line => `<li>${escapeHtml(line)}</li>`).join('')}
+            </ul>
+          </div>
+
+          <div class="sheet-footer">
+            <span>Emitido el ${escapeHtml(formatShortDate(getLocalISODate()))}</span>
+            <span>* Los turnos se otorgan por orden de llegada el día de la cita.</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function openPrintEsfuerzo(id) {
+      const cita = state.citasEsfuerzo.find(x => x.id === id);
+      if (!cita) return;
+      const html = buildPrintSheetHtml(cita);
+      document.getElementById('print-sheet').innerHTML = html;
+
+      openModal({
+        title: `Vista previa de impresión — ${cita.paciente_nombre}`,
+        large: true,
+        bodyHtml: `
+          <div style="margin-bottom:10px; font-size:12.5px; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span>Revisa los datos antes de imprimir. Puedes actualizar los textos de Hombre / Mujer / General en cualquier momento.</span>
+            <button type="button" class="btn btn-xs" onclick="openEditPlantillasModal()">Editar textos</button>
+          </div>
+          ${html}
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cerrar</button>
+          <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir hoja</button>
+        `
+      });
+    }
+
+    function openEditPlantillasModal() {
+      const pl = getPlantillas();
+      openModal({
+        title: 'Editar textos de plantillas imprimibles (local)',
+        large: true,
+        bodyHtml: `
+          <p style="margin-top:0; font-size:12.5px; color:var(--text-muted);">
+            Escribe un requerimiento por línea para cada plantilla. Estos textos se guardan en este navegador (y cuando tengas los definitivos también los puedes pegar en <code>DEFAULT_PLANTILLAS_ESFUERZO</code> dentro del archivo HTML para que salgan iguales en ambas PC).
+          </p>
+          <div class="form-group">
+            <label for="tpl-hombre">Plantilla Hombre (1 requerimiento por línea)</label>
+            <textarea id="tpl-hombre" rows="4" class="form-control">${escapeHtml((pl.hombre.items || []).join('\n'))}</textarea>
+          </div>
+          <div class="form-group">
+            <label for="tpl-mujer">Plantilla Mujer (1 requerimiento por línea)</label>
+            <textarea id="tpl-mujer" rows="4" class="form-control">${escapeHtml((pl.mujer.items || []).join('\n'))}</textarea>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="tpl-general">Plantilla General (1 requerimiento por línea)</label>
+            <textarea id="tpl-general" rows="4" class="form-control">${escapeHtml((pl.general.items || []).join('\n'))}</textarea>
+          </div>
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="tpl-save-btn">Guardar textos</button>
+        `,
+        onMount: () => {
+          document.getElementById('tpl-save-btn').onclick = () => {
+            const parseLines = (id) => document.getElementById(id).value.split('\n').map(l => l.trim()).filter(Boolean);
+            pl.hombre.items = parseLines('tpl-hombre');
+            pl.mujer.items = parseLines('tpl-mujer');
+            pl.general.items = parseLines('tpl-general');
+            savePlantillas(pl);
+            closeModal();
+            showToast('Textos de plantillas guardados en este navegador', 'success');
+          };
+        }
+      });
+    }
+
+    document.getElementById('btn-edit-plantillas').addEventListener('click', openEditPlantillasModal);
+
+    /* =====================================================================
+       PESTAÑA 5: DOCTORES Y PARÁMETROS
+       ===================================================================== */
+    function renderDoctores() {
+      const wrap = document.getElementById('docs-table-wrap');
+      if (state.doctores.length === 0) {
+        wrap.innerHTML = `<div class="empty-state">Aún no hay doctores ni estudios registrados. Usa <strong>"Cargar estudios iniciales sugeridos"</strong> o <strong>"+ Nuevo doctor / estudio"</strong>.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Estudio / Servicio</th>
+              <th>Doctor</th>
+              <th>Días</th>
+              <th>Horario</th>
+              <th>Cupo base</th>
+              <th>Reglas</th>
+              <th style="width:150px;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${state.doctores.map(d => {
+              const daysTxt = (d.dias_semana || []).slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(n => DIAS_CORTOS[n]).join(', ');
+              return `
+                <tr style="${d.activo ? '' : 'opacity:0.55;'}">
+                  <td style="font-weight:700;">${escapeHtml(d.estudio)}</td>
+                  <td>${escapeHtml(d.nombre)}</td>
+                  <td>${escapeHtml(daysTxt || 'Ninguno')}</td>
+                  <td>${escapeHtml(d.horario_texto || '—')}</td>
+                  <td>${d.cupo_default === null ? '<span class="badge badge-slate">Sin límite</span>' : `<strong>${d.cupo_default}</strong> / día`}</td>
+                  <td>
+                    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                      ${d.solo_mismo_dia ? '<span class="badge badge-red">Solo mismo día</span>' : '<span class="badge badge-teal">Permite agenda</span>'}
+                      ${!d.activo ? '<span class="badge badge-slate">Inactivo</span>' : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button type="button" class="btn btn-xs" onclick="openDoctorModal('${d.id}')">Editar</button>
+                      <button type="button" class="btn btn-xs btn-danger-outline" onclick="deleteDoctor('${d.id}')">Eliminar</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById('btn-add-doc').addEventListener('click', () => openDoctorModal(null));
+
+    function openDoctorModal(id = null) {
+      const existing = id ? state.doctores.find(x => x.id === id) : null;
+      const days = existing ? (existing.dias_semana || []) : [1, 2, 3, 4, 5];
+      const isUnlimited = existing ? existing.cupo_default === null : false;
+      const orderedDays = [1, 2, 3, 4, 5, 6, 0];
+
+      openModal({
+        title: existing ? 'Editar doctor / estudio' : 'Nuevo doctor / estudio',
+        bodyHtml: `
+          <form id="doc-form">
+            <div class="form-group">
+              <label for="df-estudio">Nombre del estudio o servicio *</label>
+              <input type="text" id="df-estudio" class="form-control" value="${escapeHtml(existing?.estudio || '')}" placeholder="Ej. Ecocardiograma adultos (mañana)" required />
+            </div>
+            <div class="form-group">
+              <label for="df-nombre">Doctor / Responsable *</label>
+              <input type="text" id="df-nombre" class="form-control" value="${escapeHtml(existing?.nombre || '')}" placeholder="Ej. Dr. José" required />
+            </div>
+            <div class="form-group">
+              <label>Días que atiende</label>
+              <div class="days-picker">
+                ${orderedDays.map(d => `
+                  <label class="day-pill">
+                    <input type="checkbox" class="df-day-chk" value="${d}" ${days.includes(d) ? 'checked' : ''} />
+                    <span>${DIAS_CORTOS[d]}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="df-horario">Horario (texto)</label>
+                <input type="text" id="df-horario" class="form-control" value="${escapeHtml(existing?.horario_texto || '')}" placeholder="Ej. 7:00 AM - 10:00 AM" />
+              </div>
+              <div class="form-group">
+                <label for="df-cupo">Cupo diario por defecto</label>
+                <input type="number" min="0" id="df-cupo" class="form-control" value="${isUnlimited ? '' : (existing?.cupo_default ?? '')}" placeholder="Ej. 12" ${isUnlimited ? 'disabled' : ''} />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="df-unlimited" ${isUnlimited ? 'checked' : ''} />
+                Sin límite habitual (puedes fijar un cupo temporal cualquier día)
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="df-mismo-dia" ${existing?.solo_mismo_dia ? 'checked' : ''} />
+                Solo permite facturación el mismo día (ej. Doppler y Sonografías)
+              </label>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="df-activo" ${(!existing || existing.activo) ? 'checked' : ''} />
+                Doctor / estudio activo
+              </label>
+            </div>
+          </form>
+        `,
+        footHtml: `
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="submit" form="doc-form" class="btn btn-primary" id="df-save-btn">${existing ? 'Guardar cambios' : 'Crear doctor / estudio'}</button>
+        `,
+        onMount: () => {
+          const uChk = document.getElementById('df-unlimited');
+          const cupoInp = document.getElementById('df-cupo');
+          uChk.addEventListener('change', () => {
+            cupoInp.disabled = uChk.checked;
+            if (uChk.checked) cupoInp.value = '';
+          });
+
+          document.getElementById('doc-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const selDays = Array.from(document.querySelectorAll('.df-day-chk:checked')).map(c => Number(c.value));
+            const rawCupo = cupoInp.value.trim();
+            const cupo_default = uChk.checked || rawCupo === '' ? null : Math.floor(Number(rawCupo));
+
+            const payload = {
+              estudio: document.getElementById('df-estudio').value.trim(),
+              nombre: document.getElementById('df-nombre').value.trim(),
+              dias_semana: selDays,
+              horario_texto: document.getElementById('df-horario').value.trim(),
+              cupo_default,
+              solo_mismo_dia: document.getElementById('df-mismo-dia').checked,
+              activo: document.getElementById('df-activo').checked
+            };
+
+            const btn = document.getElementById('df-save-btn');
+            btn.disabled = true;
+
+            try {
+              if (existing) {
+                const { data, error } = await sb.from('doctores').update(payload).eq('id', existing.id).select().single();
+                if (error) throw error;
+                const idx = state.doctores.findIndex(x => x.id === existing.id);
+                if (idx >= 0) state.doctores[idx] = data;
+                showToast('Doctor actualizado', 'success');
+              } else {
+                const { data, error } = await sb.from('doctores').insert(payload).select().single();
+                if (error) throw error;
+                state.doctores.push(data);
+                showToast('Doctor agregado', 'success');
+              }
+              closeModal();
+              renderAll();
+            } catch (err) {
+              btn.disabled = false;
+              showToast('Error al guardar doctor: ' + err.message, 'error');
+            }
+          });
+        }
+      });
+    }
+
+    async function deleteDoctor(id) {
+      const d = state.doctores.find(x => x.id === id);
+      if (!d) return;
+      if (!confirm(`¿Eliminar "${d.estudio} — ${d.nombre}"?\n\nNota: también se eliminarán sus turnos asociados. Si solo quieres ocultarlo, mejor edítalo y desmarca "Activo".`)) return;
+      const { error } = await sb.from('doctores').delete().eq('id', id);
+      if (error) return showToast('Error: ' + error.message, 'error');
+      state.doctores = state.doctores.filter(x => x.id !== id);
+      state.turnos = state.turnos.filter(t => t.doctor_id !== id);
+      state.overrides = state.overrides.filter(o => o.doctor_id !== id);
+      renderAll();
+      showToast('Doctor eliminado', 'info');
+    }
+
+    document.getElementById('btn-seed-docs').addEventListener('click', async () => {
+      if (state.doctores.length > 0 && !confirm('Ya tienes doctores registrados. ¿Deseas agregar igualmente los 5 estudios base sugeridos?')) {
+        return;
+      }
+      const seeds = [
+        {
+          nombre: 'Por configurar',
+          estudio: 'Ecocardiograma pediátrico',
+          dias_semana: [1, 2, 3, 4, 5],
+          horario_texto: 'Mañana',
+          cupo_default: 10,
+          solo_mismo_dia: false,
+          activo: true
+        },
+        {
+          nombre: 'Por configurar',
+          estudio: 'Ecocardiograma adultos (mañana)',
+          dias_semana: [1, 2, 3, 4, 5],
+          horario_texto: 'Mañana',
+          cupo_default: 12,
+          solo_mismo_dia: false,
+          activo: true
+        },
+        {
+          nombre: 'Por configurar',
+          estudio: 'Ecocardiograma adultos (tarde)',
+          dias_semana: [1, 2, 3, 4, 5],
+          horario_texto: 'Tarde',
+          cupo_default: 12,
+          solo_mismo_dia: false,
+          activo: true
+        },
+        {
+          nombre: 'Por configurar',
+          estudio: 'Doppler y Sonografías',
+          dias_semana: [1, 2, 3, 4, 5],
+          horario_texto: 'Según llegada',
+          cupo_default: null,
+          solo_mismo_dia: true,
+          activo: true
+        },
+        {
+          nombre: 'Por configurar',
+          estudio: 'Prueba de esfuerzo',
+          dias_semana: [1, 2, 3, 4, 5],
+          horario_texto: '7:00 AM',
+          cupo_default: null,
+          solo_mismo_dia: false,
+          activo: true
+        }
+      ];
+
+      const { data, error } = await sb.from('doctores').insert(seeds).select();
+      if (error) return showToast('Error al cargar estudios base: ' + error.message, 'error');
+      state.doctores.push(...(data || []));
+      renderAll();
+      showToast('Estudios iniciales creados. Edita los nombres y horarios de cada doctor.', 'success', 4500);
+    });
+
+    /* =====================================================================
+       INICIO DE LA APLICACIÓN
+       ===================================================================== */
+    checkSession();
+  </script>
+</body>
+</html>
